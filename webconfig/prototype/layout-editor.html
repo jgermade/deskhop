@@ -111,7 +111,11 @@ dialog pre { max-height: 50vh; overflow: auto; background: #f3f4f7; padding: 10p
           @click:error="$logs.error($error.message)"
           @click:finally="this.disabled = false">Save to device</button>
   <button @click="openExport()">Export JSON</button>
-  <button @click="resetExample()">Reset example</button>
+  <select id="startFrom" title="Replace the layout with a starting point" style="max-width: 180px">
+    <option value="" selected disabled>Start over from…</option>
+    <option value="device">Current DeskHop settings</option>
+    <option value="example">Example: two Macs and an HDMI switch</option>
+  </select>
 </header>
 
 <main>
@@ -126,6 +130,7 @@ dialog pre { max-height: 50vh; overflow: auto; background: #f3f4f7; padding: 10p
           <button data-mode="test" aria-pressed="false">Try the mouse</button>
         </div>
         <button id="addMon">+ Display</button>
+        <span class="hint" id="limits"></span>
       </div>
       <svg id="desk" class="edit" xmlns="http://www.w3.org/2000/svg" data-no-directives></svg>
       <div class="toolbar" style="margin: 10px 0 0">
@@ -286,10 +291,41 @@ const $hid = {
  *  Layout model
  *  Everything is in physical centimetres on the desk, x to the right, y down.
  * ===========================================================================*/
-const STORE_KEY = 'deskhop-layout-prototype-v3';
+const STORE_KEY = 'deskhop-layout-prototype-v4';
 const EPS = 0.6;   /* cm: edges closer than this count as touching */
 const SNAP = 4;    /* cm: snap distance while dragging */
 const COMPUTERS = ['A', 'B'];
+
+/* The layout lives in the firmware's config in flash, which has a fixed size */
+const LIMITS = { perComputer: 4, displays: 8, profiles: 4 };
+
+/* Same numbers as enum os_type_e in the firmware. 'res' is what each display's size is called
+   in that OS's own layout, which is what the absolute pointer space is spread over. 'abs'
+   is how that OS treats an absolute pointer with several displays (from the README). */
+const OS = {
+  2: { name: 'macOS', res: 'Use as', unit: 'pt', main: 'menu bar',
+       where: 'System Settings › Displays › “Use as”. In points: with HiDPI it is not the panel’s pixels.',
+       arrange: 'System Settings › Displays › Arrange',
+       abs: 'An absolute pointer only reaches the main display; the others need the DeskHop’s workaround.' },
+  3: { name: 'Windows', res: 'Resolution', unit: 'px', main: 'main display',
+       where: 'Settings › System › Display › Display resolution.',
+       arrange: 'Settings › System › Display: drag the numbered screens',
+       abs: 'An absolute pointer only reaches the main display; the others need the DeskHop’s workaround.' },
+  1: { name: 'Linux', res: 'Logical size', unit: 'px', main: 'primary display',
+       where: 'The resolution divided by the scale: 3840×2160 at 200 % is 1920×1080.',
+       arrange: 'Your desktop’s display settings, or xrandr',
+       abs: 'An absolute pointer spans every display.' },
+  4: { name: 'Android', res: 'Resolution', unit: 'px', main: 'main display', single: true,
+       where: 'As the device reports it.', arrange: '', abs: 'One display only.' },
+  255: { name: 'Other', res: 'Resolution', unit: 'px', main: 'main display',
+       where: 'As the computer’s display settings show it.', arrange: 'The computer’s display settings', abs: '' },
+};
+const osOf = c => OS[L.computers[c].os] || OS[255];
+
+/* Profile shortcuts: Left Ctrl + Right Shift + 1..4 are free among the DeskHop's hotkeys */
+const HOTKEYS = [1, 2, 3, 4];
+const hotkeyName = n => n ? `Left Ctrl + Right Shift + ${n}` : 'None';
+const freeHotkey = () => HOTKEYS.find(n => !L.profiles.some(p => p.hotkey === n)) || 0;
 
 /* "Use as" resolution in macOS points (System Settings › Displays), kept per profile: each Mac
    keeps its own scaling for a display, and macOS can change it when the set of connected
@@ -325,16 +361,43 @@ function exampleLayout() {
   mbp.x = sam.x + S.w;      mbp.y = D.h - M.h;
 
   return {
-    computers: { A: { name: 'Mac 2' }, B: { name: 'Mac 1' } },
+    computers: { A: { name: 'Mac 2', os: 2 }, B: { name: 'Mac 1', os: 2 } },
     monitors: [dell, low, sam, mbp],
     profiles: [
-      { name: 'Normal', owner: { m1: 'A', m2: 'A', m3: 'B', m4: 'B' }, main: {},
+      { name: 'Normal', hotkey: 1, owner: { m1: 'A', m2: 'A', m3: 'B', m4: 'B' }, main: {},
         res: { m1: [1920, 1080], m2: [1440, 960], m3: [1920, 1080], m4: [1512, 982] } },
       /* The DELL and the Samsung are set to 1920×1080 (HiDPI) on both Macs. The Arzopa
          alone on Mac 2 is not confirmed yet, so it borrows its value from "Normal". */
-      { name: 'HDMI switch', owner: { m1: 'B', m2: 'A', m3: 'B', m4: 'B' }, main: {},
+      { name: 'HDMI switch', hotkey: 2, owner: { m1: 'B', m2: 'A', m3: 'B', m4: 'B' }, main: {},
         res: { m1: [1920, 1080], m3: [1920, 1080], m4: [1512, 982] } },
     ],
+    active: 0,
+  };
+}
+
+/* The settings the firmware has today, per output: how many screens, the side it is on
+   relative to the other computer (pos: 1 left, 2 right) and its OS. The defaults below are
+   those of src/defaults.c and user_config.h. */
+const DEFAULT_LEGACY = { A: { screen_count: 1, pos: 2, os: 2 }, B: { screen_count: 1, pos: 1, os: 1 } };
+
+/* Turn today's settings into a layout: each output's main screen next to the border, its
+   extra screens further out on its own side, as do_screen_switch() treats them. Sizes and
+   resolutions are unknown, so they start at 24" 16:9 and the resolution is left to fill in. */
+function fromLegacy(cfg) {
+  const d = dims({ diag: 24, ar: 16 / 9 });
+  const monitors = [], owner = {};
+  for (const c of COMPUTERS) {
+    const dir = cfg[c].pos === 2 ? 1 : -1;
+    for (let i = 0; i < cfg[c].screen_count; i++) {
+      const id = `${c.toLowerCase()}${i + 1}`;
+      monitors.push({ id, name: `${c}${i + 1}`, model: '', diag: 24, ar: 16 / 9, x: dir > 0 ? i * d.w : -(i + 1) * d.w, y: 0 });
+      owner[id] = c;
+    }
+  }
+  return {
+    computers: { A: { name: 'Computer A', os: cfg.A.os }, B: { name: 'Computer B', os: cfg.B.os } },
+    monitors,
+    profiles: [{ name: 'Default', hotkey: 1, owner, main: {}, res: {} }],
     active: 0,
   };
 }
@@ -349,7 +412,7 @@ function saveLayout() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(L)); } catch { /* private mode etc. */ }
 }
 
-let L = loadLayout() || exampleLayout();
+let L = loadLayout() || fromLegacy(DEFAULT_LEGACY);
 const ui = { selected: null, mode: 'edit', drag: null, view: null, cursor: null, cursorMon: null };
 
 const profile = () => L.profiles[L.active];
@@ -400,12 +463,16 @@ function analyze(p = profile()) {
   for (const c of COMPUTERS) {
     const mine = L.monitors.filter(m => ownerOf(m.id, p) === c);
     if (!mine.length) { warnings.push(`${cname(c)} has no displays in this profile.`); continue; }
+    if (mine.length > LIMITS.perComputer)
+      warnings.push(`${cname(c)} has ${mine.length} displays in this profile; the DeskHop keeps up to ${LIMITS.perComputer} per computer.`);
+    if (osOf(c).single && mine.length > 1)
+      warnings.push(`${cname(c)} runs ${osOf(c).name}, which the DeskHop treats as a single display.`);
 
     for (const m of mine)
       if (!resOf(m, p))
-        warnings.push(`“Use as” of ${m.name} on ${cname(c)} in this profile is missing (System Settings › Displays). Using ${ptsOf(m, p).join('×')} meanwhile.`);
+        warnings.push(`${m.name}: “${osOf(c).res}” on ${cname(c)} not set in this profile, using ${ptsOf(m, p).join('×')}.`);
 
-    /* Are this computer's displays one connected block? macOS requires that. */
+    /* Are this computer's displays one connected block? The OS joins them anyway. */
     const seen = new Set([mine[0].id]), queue = [mine[0]];
     while (queue.length) {
       const m = queue.shift();
@@ -415,7 +482,7 @@ function analyze(p = profile()) {
       }
     }
     if (seen.size !== mine.length)
-      warnings.push(`${cname(c)}'s displays don't touch each other. macOS always joins them, so the cursor won't follow the desk.`);
+      warnings.push(`${cname(c)}'s displays don't touch each other. ${osOf(c).name} joins them anyway, so the cursor won't follow the desk.`);
 
     /* Main display: the one chosen, else the one with the longest edge to the other computer. */
     const chosen = p.main[c];
@@ -543,7 +610,7 @@ function renderDesk() {
       ${isMain ? `<rect class="menubar" x="${r.x + .4}" y="${r.y + .4}" width="${r.w - .8}" height="1.6" rx=".6"/>` : ''}
       <text class="name" x="${cx}" y="${cy - 2.6}">${esc(m.name)}</text>
       <text class="sub" x="${cx}" y="${cy + 2}">${esc(cname(o))}${isMain ? ' · main display' : ''}</text>
-      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${m.diag}" · ${resOf(m, p) ? resOf(m, p).join('×') + ' pt' : 'Use as ?'}</text>
+      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${m.diag}" · ${resOf(m, p) ? resOf(m, p).join('×') + ' ' + osOf(o).unit : osOf(o).res + ' ?'}</text>
     </g>`;
   }
   for (const e of A.local)
@@ -564,7 +631,7 @@ function renderDesk() {
     : 'Move your mouse over the desk: the cursor only crosses where displays touch, like it would with the DeskHop.';
 }
 
-function macPreview(c, p, A) {
+function osPreview(c, p, A) {
   const pos = pointsLayout(c, p, A), ids = Object.keys(pos);
   if (!ids.length) return `<div class="mac"><strong>${esc(cname(c))}</strong><p>No displays in this profile.</p></div>`;
   const qs = Object.values(pos);
@@ -581,9 +648,10 @@ function macPreview(c, p, A) {
             text-anchor="middle" dominant-baseline="middle">${ptsOf(m, p).join('×')}${res ? '' : ' ?'}</text>`;
   }).join('');
   const main = byId(A.main[c]);
-  return `<div class="mac"><strong><span class="chip ${c}"></span> ${esc(cname(c))}</strong>
+  const os = osOf(c);
+  return `<div class="mac"><strong><span class="chip ${c}"></span> ${esc(cname(c))} · ${os.name}</strong>
     <svg viewBox="${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}">${body}</svg>
-    <p>System Settings › Displays › Arrange: drawn to scale in points, as macOS shows it. Menu bar on <b>${esc(main ? main.name : '?')}</b>.</p></div>`;
+    <p>${os.arrange ? `${esc(os.arrange)}: place them like this (to scale in ${os.unit}). ` : ''}${ids.length > 1 ? `${os.main[0].toUpperCase() + os.main.slice(1)} on <b>${esc(main ? main.name : '?')}</b>.` : ''}</p></div>`;
 }
 
 function renderSide() {
@@ -591,7 +659,9 @@ function renderSide() {
   let s = `<div class="card"><h2>Computers</h2>
     ${COMPUTERS.map(c => `<div class="row"><span class="chip ${c}"></span>
       <label style="min-width:62px">Output ${c}</label>
-      <input type="text" data-comp="${c}" value="${esc(L.computers[c].name)}"></div>`).join('')}
+      <input type="text" data-comp="${c}" value="${esc(L.computers[c].name)}">
+      <select data-os="${c}">${Object.entries(OS).map(([v, o]) => `<option value="${v}"${Number(v) === L.computers[c].os ? ' selected' : ''}>${o.name}</option>`).join('')}</select></div>
+      ${osOf(c).abs ? `<p class="hint" style="margin:2px 0 0 18px;font-size:12px">${esc(osOf(c).abs)}</p>` : ''}`).join('')}
   </div>`;
 
   if (m) {
@@ -600,24 +670,27 @@ function renderSide() {
       <div class="row"><label>Name</label><input type="text" data-field="name" value="${esc(m.name)}"></div>
       <div class="row"><label>Model</label><input type="text" data-field="model" value="${esc(m.model || '')}"></div>
       <div class="row"><label>Size</label><input type="number" data-field="diag" min="10" max="60" step="0.1" value="${m.diag}" style="width:76px"> inches</div>
-      <div class="row"><label>Use as</label>
+      <div class="row"><label>${esc(osOf(o).res)}</label>
         <input type="number" data-res="0" min="0" value="${resOf(m, p) ? resOf(m, p)[0] : ''}" placeholder="${ptsOf(m, p)[0]}" style="width:76px"> ×
-        <input type="number" data-res="1" min="0" value="${resOf(m, p) ? resOf(m, p)[1] : ''}" placeholder="${ptsOf(m, p)[1]}" style="width:76px"> pt</div>
-      <p class="hint" style="margin-top:6px">“Use as” (Usar como) in System Settings › Displays on ${esc(cname(o))}, with the displays of “${esc(p.name)}” connected. In points: with HiDPI it is not the panel's pixels.</p>
+        <input type="number" data-res="1" min="0" value="${resOf(m, p) ? resOf(m, p)[1] : ''}" placeholder="${ptsOf(m, p)[1]}" style="width:76px"> ${osOf(o).unit}</div>
+      <p class="hint" style="margin-top:6px">On ${esc(cname(o))}, with the displays of “${esc(p.name)}” connected. ${esc(osOf(o).where)}</p>
       <div class="row"><label>In “${esc(p.name)}”</label><div class="seg">
         ${COMPUTERS.map(c => `<button class="own-${c}" data-owner="${c}" aria-pressed="${o === c}">${esc(cname(c))}</button>`).join('')}</div></div>
-      <div class="row"><label>Menu bar</label>
+      <div class="row"><label>${esc(osOf(o).main[0].toUpperCase() + osOf(o).main.slice(1))}</label>
         <label style="min-width:0;color:inherit"><input type="checkbox" data-main ${A.main[o] === m.id ? 'checked' : ''}>
-        main display of ${esc(cname(o))}</label></div>
+        on this display of ${esc(cname(o))}</label></div>
       <div class="row" style="margin-top:12px"><button class="danger" id="delMon">Remove display</button></div>
     </div>`;
   } else {
-    s += `<div class="card"><h2>Display</h2><p class="hint">Click a display to set its size in inches, its “Use as” resolution on each Mac and which computer it belongs to in each profile.</p></div>`;
+    s += `<div class="card"><h2>Display</h2><p class="hint">Click a display to set its size in inches, its resolution as the computer lays it out, and which computer it belongs to in each profile.</p></div>`;
   }
 
   s += `<div class="card"><h2>Profile</h2>
     <div class="row"><label>Name</label><input type="text" id="profileName" value="${esc(p.name)}"></div>
-    <p class="hint" style="margin-top:8px">On the DeskHop each profile would get a keyboard shortcut, to tell it when you flip the HDMI switch.</p>
+    <div class="row"><label>Shortcut</label><select id="profileHotkey">
+      ${[0, ...HOTKEYS].map(n => `<option value="${n}"${(p.hotkey || 0) === n ? ' selected' : ''}>${hotkeyName(n)}</option>`).join('')}</select></div>
+    ${p.hotkey && L.profiles.some(q => q !== p && q.hotkey === p.hotkey) ? `<div class="warn">Another profile uses the same shortcut.</div>` : ''}
+    <p class="hint" style="margin-top:8px">Press it when you change what is connected where (an HDMI or KVM switch, an input on the display), so the DeskHop knows. Try it here too.</p>
     ${L.profiles.length > 1 ? '<div class="row" style="margin-top:8px"><button class="danger" id="delProfile">Delete profile</button></div>' : ''}
   </div>`;
 
@@ -630,22 +703,37 @@ function renderSide() {
     ${A.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
   </div>`;
 
-  s += `<div class="card"><h2>Arrange in macOS</h2>${COMPUTERS.map(c => macPreview(c, p, A)).join('')}</div>`;
+  s += `<div class="card"><h2>Arrange on each computer</h2>${COMPUTERS.map(c => osPreview(c, p, A)).join('')}</div>`;
 
   const fw = firmwarePreview(p);
   s += `<div class="card"><details><summary>What the DeskHop would store</summary>
     ${COMPUTERS.map(c => `<p style="margin:10px 0 4px"><span class="chip ${c}"></span> ${esc(cname(c))}</p>
-      <table><tr><th>Display</th><th>Points</th><th>x1</th><th>y1</th><th>x2</th><th>y2</th></tr>
+      <table><tr><th>Display</th><th>Layout</th><th>x1</th><th>y1</th><th>x2</th><th>y2</th></tr>
       ${fw[c].map(r => `<tr><td>${esc(r.name)}</td><td>${r.pts}</td><td>${r.x1}</td><td>${r.y1}</td><td>${r.x2}</td><td>${r.y2}</td></tr>`).join('')}
       </table>`).join('')}
-    <p class="hint" style="margin-top:8px">Each display in macOS points and in that computer's absolute 0–32767 space:
+    <p class="hint" style="margin-top:8px">Each display in its computer's own layout and in that computer's absolute 0–32767 space:
       about ${L.profiles.length * L.monitors.length * 9} bytes for all profiles.</p>
   </details></div>`;
 
   $('#side').innerHTML = s;
 }
 
+/* Can display m go to computer c in profile p without passing the per-computer limit? */
+function roomFor(m, c, p = profile()) {
+  if (ownerOf(m.id, p) === c) return true;
+  if (L.monitors.filter(x => ownerOf(x.id, p) === c).length < LIMITS.perComputer) return true;
+  $logs.error(`${cname(c)} already has ${LIMITS.perComputer} displays in “${p.name}”, the most the DeskHop keeps.`);
+  return false;
+}
+
+function renderLimits() {
+  $('#limits').textContent = `${L.monitors.length}/${LIMITS.displays} displays · ${L.profiles.length}/${LIMITS.profiles} profiles`;
+  $('#addMon').disabled = L.monitors.length >= LIMITS.displays;
+  $('#dupProfile').disabled = L.profiles.length >= LIMITS.profiles;
+}
+
 function renderAll() {
+  renderLimits();
   renderTabs();
   renderDesk();
   renderSide();
@@ -738,8 +826,9 @@ desk.on('dblclick', event => {
   if (ui.mode !== 'edit') return;
   const g = event.target.closest('.mon');
   if (!g) return;
-  const p = profile(), id = g.dataset.id;
-  p.owner[id] = ownerOf(id) === 'A' ? 'B' : 'A';
+  const p = profile(), id = g.dataset.id, to = ownerOf(id) === 'A' ? 'B' : 'A';
+  if (!roomFor(byId(id), to)) return;
+  p.owner[id] = to;
   $logs.info(`In “${p.name}”, ${byId(id).name} now belongs to ${cname(p.owner[id])}`);
   renderAll();
 });
@@ -770,7 +859,8 @@ $('#tabs').on('dblclick', event => {
 
 $('#dupProfile').on('click', () => {
   const p = profile();
-  L.profiles.push({ name: `${p.name} copy`, owner: { ...p.owner }, main: { ...p.main }, res: JSON.parse(JSON.stringify(p.res || {})) });
+  if (L.profiles.length >= LIMITS.profiles) return;
+  L.profiles.push({ name: `${p.name} copy`, hotkey: freeHotkey(), owner: { ...p.owner }, main: { ...p.main }, res: JSON.parse(JSON.stringify(p.res || {})) });
   L.active = L.profiles.length - 1;
   renderAll();
   $('#profileName').select();
@@ -789,9 +879,15 @@ $('#addMon').on('click', () => {
   const rs = L.monitors.map(rect);
   const x = rs.length ? Math.max(...rs.map(r => r.x + r.w)) : 0;
   const y = rs.length ? Math.min(...rs.map(r => r.y)) : 0;
+  if (L.monitors.length >= LIMITS.displays) return;
+  /* Give it to the computer with room in every profile, preferring the one with fewer displays */
+  const count = (c, p) => L.monitors.filter(m => ownerOf(m.id, p) === c).length;
+  const to = COMPUTERS.filter(c => L.profiles.every(p => count(c, p) < LIMITS.perComputer))
+    .sort((a, b) => count(a, profile()) - count(b, profile()))[0];
+  if (!to) return $logs.error(`Both computers already have ${LIMITS.perComputer} displays in some profile.`);
   const id = `m${Date.now().toString(36)}`;
   L.monitors.push({ id, name: `Display ${L.monitors.length + 1}`, model: '', diag: 24, ar: 16 / 9, x, y });
-  for (const p of L.profiles) p.owner[id] = 'B';
+  for (const p of L.profiles) p.owner[id] = to;
   ui.selected = id;
   ui.mode = 'edit';
   $$('#mode button').forEach(x => x.attr('aria-pressed', String(x.dataset.mode === 'edit')));
@@ -836,7 +932,9 @@ side.on('input', event => {
 side.on('change', event => {
   const t = event.target, m = byId(ui.selected);
   if (t.matches('input[type=text], input[type=number]')) return rerenderKeepingFocus();
-  if (m && t.hasAttribute('data-main')) {
+  if (t.dataset.os) L.computers[t.dataset.os].os = Number(t.value);
+  else if (t.id === 'profileHotkey') setProfileHotkey(Number(t.value));
+  else if (m && t.hasAttribute('data-main')) {
     const o = ownerOf(m.id);
     if (t.checked) profile().main[o] = m.id; else delete profile().main[o];
   }
@@ -847,7 +945,7 @@ side.on('click', event => {
   const t = event.target.closest('button');
   if (!t) return;
   const m = byId(ui.selected), p = profile();
-  if (m && t.dataset.owner) p.owner[m.id] = t.dataset.owner;
+  if (m && t.dataset.owner) { if (!roomFor(m, t.dataset.owner)) return; p.owner[m.id] = t.dataset.owner; }
   else if (m && t.id === 'delMon') {
     L.monitors = L.monitors.filter(x => x !== m);
     for (const q of L.profiles) { delete q.owner[m.id]; if (q.res) delete q.res[m.id]; for (const c in q.main) if (q.main[c] === m.id) delete q.main[c]; }
@@ -861,6 +959,24 @@ side.on('click', event => {
   renderAll();
 });
 
+function setProfileHotkey(n) {
+  profile().hotkey = n;
+  if (n) $logs.info(`“${profile().name}”: ${hotkeyName(n)}`);
+}
+
+/* Try the profile shortcuts in the page. A browser can't tell left from right modifiers in
+   a combination, so any Ctrl + Shift + digit will do here. */
+document.addEventListener('keydown', event => {
+  if (!event.ctrlKey || !event.shiftKey || !/^Digit[1-4]$/.test(event.code)) return;
+  const n = Number(event.code.slice(5)), i = L.profiles.findIndex(p => p.hotkey === n);
+  event.preventDefault();
+  if (i < 0) return $logs.error(`No profile uses ${hotkeyName(n)}`);
+  L.active = i;
+  ui.cursor = ui.cursorMon = null;
+  $logs.success(`${hotkeyName(n)} → profile “${profile().name}”`);
+  renderAll();
+});
+
 function openExport() {
   $('#exportPre').textContent = JSON.stringify({
     computers: L.computers,
@@ -870,12 +986,21 @@ function openExport() {
   $('#exportDlg').showModal();
 }
 
-function resetExample() {
-  L = exampleLayout();
+$('#startFrom').on('change', event => {
+  const choice = event.target.value;
+  event.target.value = '';
+  if (!confirm('Replace the current layout?')) return;
+  if (choice === 'example') {
+    L = exampleLayout();
+    $logs.info('Loaded the example: two Macs and an HDMI switch');
+  } else {
+    /* Once connected this reads the device's settings; until then, the firmware defaults */
+    L = fromLegacy(DEFAULT_LEGACY);
+    $logs.info('Not connected: started from the firmware’s default settings (one display per computer)');
+  }
   ui.selected = ui.cursor = ui.cursorMon = null;
-  $logs.info('Loaded the example layout');
   renderAll();
-}
+});
 
 window.addEventListener('resize', () => renderDesk());
 renderAll();
