@@ -83,7 +83,7 @@ ul.list li:first-child { border-top: 0; }
 ul.list .axis { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 8px; }
 .mac { margin-top: 10px; }
-.mac svg { display: block; width: 100%; height: 90px; background: #f3f4f7; border-radius: 8px; }
+.mac svg { display: block; width: 100%; height: 130px; background: #f3f4f7; border-radius: 8px; }
 .mac p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 3px 4px; border-top: 1px solid var(--line); }
@@ -307,18 +307,17 @@ const rect = m => ({ x: m.x, y: m.y, ...dims(m) });
 
 function exampleLayout() {
   const mon = (id, name, model, diag, res) => ({ id, name, model, diag, res, x: 0, y: 0 });
-  const dell = mon('m1', 'M2a / M1c', 'DELL P2421D', 23.8, { A: [2048, 1152] });
-  const low = mon('m2', 'M2b', '3:2 display (model?)', 28.2, { A: [1440, 960] });
-  const sam = mon('m3', 'M1a', 'Samsung LS28AG700N', 28, { B: [2048, 1152] });
-  const mbp = mon('m4', 'M1b', 'MacBook Pro 14" built-in', 14.2, { B: [1512, 982] });
+  const dell = mon('m1', 'M2a / M1c', 'DELL P2421D (24" class)', 23.8, { A: [2048, 1152] });
+  const low = mon('m2', 'M2b', 'Arzopa 14" (3:2)', 14, { A: [1440, 960] });
+  const sam = mon('m3', 'M1a', 'Samsung LS28AG700N (4K)', 28, { B: [2048, 1152] });
+  const mbp = mon('m4', 'M1b', 'MacBook Pro 14" M4 Pro, built-in', 14.2, { B: [1512, 982] });
   const D = dims(dell), W = dims(low), S = dims(sam), M = dims(mbp);
 
-  /* Guesses, to be dragged into place: the DELL on top of the 3:2 display with their right
-     edges lined up, the Samsung and the MacBook to the right with their bottoms level. */
-  low.y = D.h;
-  dell.x = W.w - D.w;
-  sam.x = W.w;           sam.y = D.h - S.h;
-  mbp.x = sam.x + S.w;   mbp.y = D.h - M.h;
+  /* Guesses, to be dragged into place: the Arzopa centred under the DELL, the Samsung and
+     the MacBook to the right of the DELL with their bottoms level with it. */
+  low.x = (D.w - W.w) / 2;  low.y = D.h;
+  sam.x = D.w;              sam.y = D.h - S.h;
+  mbp.x = sam.x + S.w;      mbp.y = D.h - M.h;
 
   return {
     computers: { A: { name: 'Mac 2' }, B: { name: 'Mac 1' } },
@@ -562,7 +561,7 @@ function macPreview(c, p, A) {
   const qs = Object.values(pos);
   const x0 = Math.min(...qs.map(q => q.x)), y0 = Math.min(...qs.map(q => q.y));
   const x1 = Math.max(...qs.map(q => q.x + q.w)), y1 = Math.max(...qs.map(q => q.y + q.h));
-  const pad = (x1 - x0) * .03, font = Math.min((x1 - x0) * .06, (y1 - y0) * .14);
+  const pad = (x1 - x0) * .03, font = Math.min((x1 - x0) * .09, (y1 - y0) * .12);
   const body = ids.map(id => {
     const q = pos[id], m = byId(id), res = resOf(m, c);
     return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="${font * .3}"
