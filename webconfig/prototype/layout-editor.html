@@ -286,31 +286,36 @@ const $hid = {
  *  Layout model
  *  Everything is in physical centimetres on the desk, x to the right, y down.
  * ===========================================================================*/
-const STORE_KEY = 'deskhop-layout-prototype-v2';
+const STORE_KEY = 'deskhop-layout-prototype-v3';
 const EPS = 0.6;   /* cm: edges closer than this count as touching */
 const SNAP = 4;    /* cm: snap distance while dragging */
 const COMPUTERS = ['A', 'B'];
 
-/* "Use as" resolution in macOS points (System Settings › Displays), per computer, since each
-   Mac keeps its own scaling for a display. The aspect ratio and orientation come from it. */
-const resOf = (m, c) => { const r = m.res && m.res[c]; return r && r[0] > 0 && r[1] > 0 ? r : null; };
-const anyRes = m => COMPUTERS.map(c => resOf(m, c)).find(Boolean) || null;
-const ptsOf = (m, c) => resOf(m, c) || anyRes(m) || [1920, 1080];
+/* "Use as" resolution in macOS points (System Settings › Displays), kept per profile: each Mac
+   keeps its own scaling for a display, and macOS can change it when the set of connected
+   displays changes (e.g. the Samsung goes from 2048×1152 to 1920×1080 when the DELL joins).
+   When a profile lacks one, use the same display's value from another profile where the
+   same computer owns it, then from any profile. */
+const resOf = (m, p) => { const r = p.res && p.res[m.id]; return r && r[0] > 0 && r[1] > 0 ? r : null; };
+const ptsOf = (m, p) =>
+  resOf(m, p) ||
+  L.profiles.filter(q => ownerOf(m.id, q) === ownerOf(m.id, p)).map(q => resOf(m, q)).find(Boolean) ||
+  L.profiles.map(q => resOf(m, q)).find(Boolean) || [1920, 1080];
 
 /* Physical size on the desk in cm, from the diagonal in inches */
 function dims(m) {
-  const r = anyRes(m), ar = r ? r[0] / r[1] : 16 / 9;
+  const ar = m.ar || 16 / 9;
   const k = 2.54 * m.diag / Math.hypot(ar, 1);
   return { w: ar * k, h: k };
 }
 const rect = m => ({ x: m.x, y: m.y, ...dims(m) });
 
 function exampleLayout() {
-  const mon = (id, name, model, diag, res) => ({ id, name, model, diag, res, x: 0, y: 0 });
-  const dell = mon('m1', 'M2a / M1c', 'DELL P2421D (24" class)', 23.8, { A: [2048, 1152] });
-  const low = mon('m2', 'M2b', 'Arzopa 14" (3:2)', 14, { A: [1440, 960] });
-  const sam = mon('m3', 'M1a', 'Samsung LS28AG700N (4K)', 28, { B: [2048, 1152] });
-  const mbp = mon('m4', 'M1b', 'MacBook Pro 14" M4 Pro, built-in', 14.2, { B: [1512, 982] });
+  const mon = (id, name, model, diag, ar) => ({ id, name, model, diag, ar, x: 0, y: 0 });
+  const dell = mon('m1', 'M2a / M1c', 'DELL P2421D (24" class)', 23.8, 16 / 9);
+  const low = mon('m2', 'M2b', 'Arzopa 14" (3:2)', 14, 3 / 2);
+  const sam = mon('m3', 'M1a', 'Samsung LS28AG700N (4K)', 28, 16 / 9);
+  const mbp = mon('m4', 'M1b', 'MacBook Pro 14" M4 Pro, built-in', 14.2, 1512 / 982);
   const D = dims(dell), W = dims(low), S = dims(sam), M = dims(mbp);
 
   /* Guesses, to be dragged into place: the Arzopa centred under the DELL, the Samsung and
@@ -323,8 +328,12 @@ function exampleLayout() {
     computers: { A: { name: 'Mac 2' }, B: { name: 'Mac 1' } },
     monitors: [dell, low, sam, mbp],
     profiles: [
-      { name: 'Normal', owner: { m1: 'A', m2: 'A', m3: 'B', m4: 'B' }, main: {} },
-      { name: 'HDMI switch', owner: { m1: 'B', m2: 'A', m3: 'B', m4: 'B' }, main: {} },
+      { name: 'Normal', owner: { m1: 'A', m2: 'A', m3: 'B', m4: 'B' }, main: {},
+        res: { m1: [2048, 1152], m2: [1440, 960], m3: [2048, 1152], m4: [1512, 982] } },
+      /* With three displays macOS puts the DELL and the Samsung at 1920×1080. The Arzopa
+         alone on Mac 2 is not confirmed yet, so it borrows its value from "Normal". */
+      { name: 'HDMI switch', owner: { m1: 'B', m2: 'A', m3: 'B', m4: 'B' }, main: {},
+        res: { m1: [1920, 1080], m3: [1920, 1080], m4: [1512, 982] } },
     ],
     active: 0,
   };
@@ -393,8 +402,8 @@ function analyze(p = profile()) {
     if (!mine.length) { warnings.push(`${cname(c)} has no displays in this profile.`); continue; }
 
     for (const m of mine)
-      if (!resOf(m, c))
-        warnings.push(`“Use as” of ${m.name} on ${cname(c)} is missing (System Settings › Displays). Using ${ptsOf(m, c).join('×')} meanwhile.`);
+      if (!resOf(m, p))
+        warnings.push(`“Use as” of ${m.name} on ${cname(c)} in this profile is missing (System Settings › Displays). Using ${ptsOf(m, p).join('×')} meanwhile.`);
 
     /* Are this computer's displays one connected block? macOS requires that. */
     const seen = new Set([mine[0].id]), queue = [mine[0]];
@@ -433,7 +442,7 @@ function pointsLayout(c, p, A) {
   const pos = {};
   if (!mine.length) return pos;
   const start = byId(A.main[c]) || mine[0];
-  const [sw, sh] = ptsOf(start, c);
+  const [sw, sh] = ptsOf(start, p);
   pos[start.id] = { x: 0, y: 0, w: sw, h: sh };
 
   const queue = [start];
@@ -442,7 +451,7 @@ function pointsLayout(c, p, A) {
     for (const e of A.local) {
       const qm = e.from === pm ? e.to : e.to === pm ? e.from : null;
       if (!qm || pos[qm.id] || ownerOf(qm.id, p) !== c) continue;
-      const qr = rect(qm), [w, h] = ptsOf(qm, c), Q = { w, h };
+      const qr = rect(qm), [w, h] = ptsOf(qm, p), Q = { w, h };
       if (e.axis === 'h') {
         Q.x = qm === e.to ? P.x + P.w : P.x - w;
         const cy = P.y + P.h / 2 + ((qr.y + qr.h / 2) - (pr.y + pr.h / 2)) * perCm;
@@ -460,7 +469,7 @@ function pointsLayout(c, p, A) {
   /* Displays that touch nothing: macOS would still put them next to the others */
   let right = Math.max(...Object.values(pos).map(q => q.x + q.w));
   for (const m of mine)
-    if (!pos[m.id]) { const [w, h] = ptsOf(m, c); pos[m.id] = { x: right, y: 0, w, h }; right += w; }
+    if (!pos[m.id]) { const [w, h] = ptsOf(m, p); pos[m.id] = { x: right, y: 0, w, h }; right += w; }
   return pos;
 }
 
@@ -534,7 +543,7 @@ function renderDesk() {
       ${isMain ? `<rect class="menubar" x="${r.x + .4}" y="${r.y + .4}" width="${r.w - .8}" height="1.6" rx=".6"/>` : ''}
       <text class="name" x="${cx}" y="${cy - 2.6}">${esc(m.name)}</text>
       <text class="sub" x="${cx}" y="${cy + 2}">${esc(cname(o))}${isMain ? ' · main display' : ''}</text>
-      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${m.diag}" · ${resOf(m, o) ? resOf(m, o).join('×') + ' pt' : 'Use as ?'}</text>
+      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${m.diag}" · ${resOf(m, p) ? resOf(m, p).join('×') + ' pt' : 'Use as ?'}</text>
     </g>`;
   }
   for (const e of A.local)
@@ -563,13 +572,13 @@ function macPreview(c, p, A) {
   const x1 = Math.max(...qs.map(q => q.x + q.w)), y1 = Math.max(...qs.map(q => q.y + q.h));
   const pad = (x1 - x0) * .03, font = Math.min((x1 - x0) * .09, (y1 - y0) * .12);
   const body = ids.map(id => {
-    const q = pos[id], m = byId(id), res = resOf(m, c);
+    const q = pos[id], m = byId(id), res = resOf(m, p);
     return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="${font * .3}"
           fill="#fff" stroke="var(--${c})" stroke-width="${font * .12}"/>
       ${A.main[c] === id ? `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${font * .45}" fill="var(--ink)" opacity=".6"/>` : ''}
       <text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 - font * .55}" font-size="${font}" text-anchor="middle" dominant-baseline="middle">${esc(m.name)}</text>
       <text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + font * .65}" font-size="${font * .75}" fill="${res ? 'var(--muted)' : 'var(--warn)'}"
-            text-anchor="middle" dominant-baseline="middle">${ptsOf(m, c).join('×')}${res ? '' : ' ?'}</text>`;
+            text-anchor="middle" dominant-baseline="middle">${ptsOf(m, p).join('×')}${res ? '' : ' ?'}</text>`;
   }).join('');
   const main = byId(A.main[c]);
   return `<div class="mac"><strong><span class="chip ${c}"></span> ${esc(cname(c))}</strong>
@@ -591,11 +600,10 @@ function renderSide() {
       <div class="row"><label>Name</label><input type="text" data-field="name" value="${esc(m.name)}"></div>
       <div class="row"><label>Model</label><input type="text" data-field="model" value="${esc(m.model || '')}"></div>
       <div class="row"><label>Size</label><input type="number" data-field="diag" min="10" max="60" step="0.1" value="${m.diag}" style="width:76px"> inches</div>
-      ${COMPUTERS.filter(c => L.profiles.some(q => ownerOf(m.id, q) === c)).map(c => `
-      <div class="row"><label>Use as on ${esc(cname(c))}</label>
-        <input type="number" data-res="${c}" data-dim="0" min="0" value="${resOf(m, c) ? resOf(m, c)[0] : ''}" placeholder="width" style="width:76px"> ×
-        <input type="number" data-res="${c}" data-dim="1" min="0" value="${resOf(m, c) ? resOf(m, c)[1] : ''}" placeholder="height" style="width:76px"></div>`).join('')}
-      <p class="hint" style="margin-top:6px">“Use as” (Usar como) in System Settings › Displays, in points. With HiDPI it is not the panel's pixels.</p>
+      <div class="row"><label>Use as</label>
+        <input type="number" data-res="0" min="0" value="${resOf(m, p) ? resOf(m, p)[0] : ''}" placeholder="${ptsOf(m, p)[0]}" style="width:76px"> ×
+        <input type="number" data-res="1" min="0" value="${resOf(m, p) ? resOf(m, p)[1] : ''}" placeholder="${ptsOf(m, p)[1]}" style="width:76px"> pt</div>
+      <p class="hint" style="margin-top:6px">“Use as” (Usar como) in System Settings › Displays on ${esc(cname(o))}, with the displays of “${esc(p.name)}” connected. In points: with HiDPI it is not the panel's pixels.</p>
       <div class="row"><label>In “${esc(p.name)}”</label><div class="seg">
         ${COMPUTERS.map(c => `<button class="own-${c}" data-owner="${c}" aria-pressed="${o === c}">${esc(cname(c))}</button>`).join('')}</div></div>
       <div class="row"><label>Menu bar</label>
@@ -762,7 +770,7 @@ $('#tabs').on('dblclick', event => {
 
 $('#dupProfile').on('click', () => {
   const p = profile();
-  L.profiles.push({ name: `${p.name} copy`, owner: { ...p.owner }, main: { ...p.main } });
+  L.profiles.push({ name: `${p.name} copy`, owner: { ...p.owner }, main: { ...p.main }, res: JSON.parse(JSON.stringify(p.res || {})) });
   L.active = L.profiles.length - 1;
   renderAll();
   $('#profileName').select();
@@ -782,7 +790,7 @@ $('#addMon').on('click', () => {
   const x = rs.length ? Math.max(...rs.map(r => r.x + r.w)) : 0;
   const y = rs.length ? Math.min(...rs.map(r => r.y)) : 0;
   const id = `m${Date.now().toString(36)}`;
-  L.monitors.push({ id, name: `Display ${L.monitors.length + 1}`, model: '', diag: 24, res: {}, x, y });
+  L.monitors.push({ id, name: `Display ${L.monitors.length + 1}`, model: '', diag: 24, ar: 16 / 9, x, y });
   for (const p of L.profiles) p.owner[id] = 'B';
   ui.selected = id;
   ui.mode = 'edit';
@@ -799,7 +807,7 @@ function rerenderKeepingFocus() {
   setTimeout(() => {
     const el = document.activeElement;
     const sel = !el || !side.contains(el) ? null
-      : el.dataset.res ? `[data-res="${el.dataset.res}"][data-dim="${el.dataset.dim}"]`
+      : el.dataset.res ? `[data-res="${el.dataset.res}"]`
       : el.dataset.field ? `[data-field="${el.dataset.field}"]`
       : el.dataset.comp ? `[data-comp="${el.dataset.comp}"]`
       : el.id ? `#${el.id}` : null;
@@ -815,8 +823,9 @@ side.on('input', event => {
   else if (m && t.dataset.field === 'name') m.name = t.value;
   else if (m && t.dataset.field === 'model') m.model = t.value;
   else if (m && t.dataset.res) {
-    const c = t.dataset.res, r = (m.res = m.res || {})[c] = (m.res[c] || [0, 0]).slice();
-    r[Number(t.dataset.dim)] = Math.max(0, Number(t.value) || 0);
+    const p = profile(), r = (p.res = p.res || {})[m.id] = (resOf(m, p) || ptsOf(m, p)).slice();
+    r[Number(t.dataset.res)] = Math.max(0, Number(t.value) || 0);
+    if (r[0] > 0 && r[1] > 0) m.ar = r[0] / r[1];
   }
   else if (m && t.dataset.field === 'diag' && Number(t.value) >= 10) m.diag = Number(t.value);
   else return;
@@ -841,7 +850,7 @@ side.on('click', event => {
   if (m && t.dataset.owner) p.owner[m.id] = t.dataset.owner;
   else if (m && t.id === 'delMon') {
     L.monitors = L.monitors.filter(x => x !== m);
-    for (const q of L.profiles) { delete q.owner[m.id]; for (const c in q.main) if (q.main[c] === m.id) delete q.main[c]; }
+    for (const q of L.profiles) { delete q.owner[m.id]; if (q.res) delete q.res[m.id]; for (const c in q.main) if (q.main[c] === m.id) delete q.main[c]; }
     $logs.info(`Removed ${m.name}`);
     ui.selected = null;
   } else if (t.id === 'delProfile') {
