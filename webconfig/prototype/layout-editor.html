@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<!--
+  DeskHop display layout editor - PROTOTYPE.
+
+  Standalone page to try out a visual way of describing where every display sits on the desk,
+  which computer owns it, and how that changes between profiles (e.g. an HDMI switch moving
+  one display from one computer to the other). It does not talk to the device yet: nothing
+  here is stored on the DeskHop, only in this browser's localStorage.
+
+  The small helper library at the top of the script is adapted from mini.js in
+  https://github.com/jgermade/esp32-wifi-server (data/web/mini.js), with $http swapped
+  for a WebHID-shaped $hid, since the DeskHop has no network.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskHop · Display layout (prototype)</title>
+<style>
+:root {
+  --bg: #f5f6f8; --panel: #fff; --ink: #1c2230; --muted: #687083; --line: #dfe3ea;
+  --A: #2f6fde; --A-soft: #dfe9fb; --B: #d9731f; --B-soft: #fbe7d6;
+  --warn: #b3261e; --warn-soft: #fbe3e1; --ok: #1e7e34; --radius: 10px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+header { display: flex; align-items: center; gap: 10px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+.tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #eef0f4; color: var(--muted); }
+.spacer { flex: 1; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--panel); padding: 5px 11px; border-radius: 8px; cursor: pointer; }
+button:hover { border-color: #b8bfcb; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.danger { color: var(--warn); }
+input[type=text], input[type=number], select { border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; background: #fff; min-width: 0; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; padding: 16px 20px; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.card + .card { margin-top: 12px; }
+.card h2 { font-size: 12px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row + .row { margin-top: 8px; }
+.row label { color: var(--muted); min-width: 92px; }
+.row input[type=text] { flex: 1; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs button[aria-selected=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 10px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed=true] { background: #e9ecf2; font-weight: 600; }
+.seg button.own-A[aria-pressed=true] { background: var(--A-soft); color: var(--A); }
+.seg button.own-B[aria-pressed=true] { background: var(--B-soft); color: var(--B); }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+.chip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.chip.A { background: var(--A); } .chip.B { background: var(--B); }
+
+#desk { display: block; width: 100%; height: 460px; background: #fbfbfc; border: 1px solid var(--line); border-radius: 8px; touch-action: none; user-select: none; }
+#desk.test { cursor: none; }
+.mon .body { stroke-width: .5; }
+.mon.own-A .body { fill: var(--A-soft); stroke: var(--A); }
+.mon.own-B .body { fill: var(--B-soft); stroke: var(--B); }
+.mon.sel .body { stroke-width: 1.1; stroke-dasharray: 2 1; }
+.mon.dim { opacity: .35; }
+.mon .menubar { fill: var(--ink); opacity: .55; }
+.mon text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.mon .name { font-size: 4px; font-weight: 650; fill: var(--ink); }
+.mon .sub { font-size: 2.6px; fill: var(--muted); }
+.mon.own-A .sub { fill: var(--A); } .mon.own-B .sub { fill: var(--B); }
+.edit .mon { cursor: grab; }
+.edge { pointer-events: none; stroke-linecap: round; }
+.edge.local { stroke: #9aa3b2; stroke-width: .5; stroke-dasharray: 1.2 1.2; }
+.edge.cross { stroke: var(--ink); stroke-width: 1.3; }
+.xmark circle { fill: var(--ink); }
+.xmark text { fill: #fff; font-size: 4px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.cursor { fill: #fff; stroke: #000; stroke-width: .35; pointer-events: none; }
+
+ul.list { list-style: none; padding: 0; margin: 0; }
+ul.list li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
+ul.list li:first-child { border-top: 0; }
+ul.list .axis { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 8px; }
+.mac { margin-top: 10px; }
+.mac svg { display: block; width: 100%; height: 90px; background: #f3f4f7; border-radius: 8px; }
+.mac p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 4px; border-top: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+details summary { cursor: pointer; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 650; }
+#log { margin: 12px 0 0; height: 110px; overflow: auto; background: #151a24; color: #e8eaef; border-radius: 8px; padding: 8px 10px; font: 12px/1.5 ui-monospace, Menlo, monospace; }
+dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; width: min(640px, 92vw); }
+dialog pre { max-height: 50vh; overflow: auto; background: #f3f4f7; padding: 10px; border-radius: 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DeskHop · Display layout</h1>
+  <span class="tag">prototype · not connected to the device</span>
+  <span class="spacer"></span>
+  <button @click="$hid.connect()"
+          @click:start="this.disabled = true"
+          @click:success="$logs.success('Connected to DeskHop')"
+          @click:error="$logs.error($error.message)"
+          @click:finally="this.disabled = false">Connect DeskHop</button>
+  <button @click="$hid.saveLayout(L)"
+          @click:start="this.disabled = true"
+          @click:success="$logs.success('Layout saved to the device')"
+          @click:error="$logs.error($error.message)"
+          @click:finally="this.disabled = false">Save to device</button>
+  <button @click="openExport()">Export JSON</button>
+  <button @click="resetExample()">Reset example</button>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <div class="toolbar">
+        <div class="tabs" id="tabs"></div>
+        <button id="dupProfile" title="Copy this profile into a new one">+ Profile</button>
+        <span class="spacer"></span>
+        <div class="seg" id="mode">
+          <button data-mode="edit" aria-pressed="true">Arrange</button>
+          <button data-mode="test" aria-pressed="false">Try the mouse</button>
+        </div>
+        <button id="addMon">+ Display</button>
+      </div>
+      <svg id="desk" class="edit" xmlns="http://www.w3.org/2000/svg" data-no-directives></svg>
+      <div class="toolbar" style="margin: 10px 0 0">
+        <p class="hint" id="modeHint"></p>
+      </div>
+      <pre id="log"><code></code></pre>
+    </div>
+  </section>
+
+  <aside id="side"></aside>
+</main>
+
+<dialog id="exportDlg">
+  <h2 style="margin-top:0;font-size:15px">Layout as JSON</h2>
+  <pre id="exportPre"></pre>
+  <div class="row">
+    <button @click="navigator.clipboard.writeText($('#exportPre').textContent)"
+            @click:success="$logs.success('Copied to clipboard')"
+            @click:error="$logs.error('Could not copy: ' + $error.message)">Copy</button>
+    <span class="spacer"></span>
+    <button @click="$('#exportDlg').close()">Close</button>
+  </div>
+</dialog>
+
+<script>
+/* =============================================================================
+ *  mini.js - adapted from jgermade/esp32-wifi-server (data/web/mini.js)
+ *  Changes: no $http (the DeskHop has no network, see $hid below); the directive
+ *  observer only looks at nodes that were added instead of the whole document,
+ *  and skips subtrees marked data-no-directives (the editor redraws a lot);
+ *  duplicate event attributes are detected per element; error handlers get $error.
+ * ===========================================================================*/
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+Object.assign(Element.prototype, {
+  attr(name, value) {
+    if (arguments.length === 1) return this.getAttribute(name);
+    if (value === null || value === undefined) this.removeAttribute(name);
+    else this.setAttribute(name, value);
+    return this;
+  },
+  on(event, handler, options) {
+    this.addEventListener(event, handler, options);
+    return this;
+  },
+});
+
+const $logs = {
+  colors: { info: '#e8eaef', success: '#7ee093', error: '#ff8a80' },
+  log(msg, type = 'info') {
+    console.log(`%c[${type}]`, `color: ${$logs.colors[type]}`, msg);
+    const el = $('#log code');
+    if (!el) return;
+    const line = document.createElement('div');
+    line.textContent = msg;
+    line.style.color = $logs.colors[type] || $logs.colors.info;
+    el.appendChild(line);
+    el.parentElement.scrollTop = el.parentElement.scrollHeight;
+  },
+  info: msg => $logs.log(msg, 'info'),
+  success: msg => $logs.log(msg, 'success'),
+  error: msg => $logs.log(msg, 'error'),
+};
+
+const $directive = (() => {
+  const directives = [];
+  let counter = 0;
+
+  const within = (root, test) => {
+    if (root.nodeType !== 1 || root.closest('[data-no-directives]')) return [];
+    const found = test(root) ? [root] : [];
+    root.querySelectorAll('*').forEach(el => { if (test(el)) found.push(el); });
+    return found;
+  };
+
+  const apply = root => {
+    for (const d of directives)
+      for (const el of within(root, d.test)) {
+        if (el[d.key]) continue;
+        el[d.key] = true;
+        d.fn(el);
+      }
+  };
+
+  new MutationObserver(mutations => {
+    for (const m of mutations) m.addedNodes.forEach(apply);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  return (test, fn) => {
+    directives.push({ key: Symbol(`directive${counter++}`), test, fn });
+    apply(document.documentElement);
+  };
+})();
+
+const eventModifiers = {
+  prevent: event => event.preventDefault(),
+  stop: event => event.stopPropagation(),
+};
+
+const compileHandler = src => new Function('$event', '$error', `return (${src})`);
+const hasEventAttr = el => Array.from(el.attributes).some(a => a.name.startsWith('@'));
+
+/* @event="..." with optional @event:start, :success, :error and :finally */
+$directive(hasEventAttr, el => {
+  const attrs = Array.from(el.attributes);
+  const seen = new Set();
+
+  for (const attr of attrs) {
+    if (!attr.name.startsWith('@') || attr.name.includes(':')) continue;
+    const [eventName, ...modifiers] = attr.name.slice(1).split('.');
+    if (seen.has(eventName))
+      throw new Error(`Event ${eventName} defined several times for this element.`);
+    seen.add(eventName);
+
+    const action = compileHandler(attr.value);
+    const phases = {};
+    for (const a of attrs) {
+      const parts = a.name.split(':');
+      if (parts[0] !== `@${eventName}`) continue;
+      if (parts.length > 2) throw new Error(`Invalid event result handler attribute: ${a.name}`);
+      if (parts.length === 2) phases[parts[1]] = compileHandler(a.value);
+    }
+
+    el.addEventListener(eventName, async event => {
+      modifiers.forEach(mod => eventModifiers[mod]?.(event));
+      phases.start?.call(el, event);
+      try {
+        await action.call(el, event);
+        phases.success?.call(el, event);
+      } catch (error) {
+        if (!phases.error) { $logs.error(error.message || String(error)); throw error; }
+        phases.error.call(el, event, error);
+      } finally {
+        phases.finally?.call(el, event);
+      }
+    });
+  }
+});
+
+$directive(el => el.hasAttribute('@init'), el => el.dispatchEvent(new Event('init')));
+
+/* $hid: the WebHID counterpart of mini.js' $http. Stubbed in this prototype. */
+const $hid = {
+  device: null,
+  get connected() { return !!(this.device && this.device.opened); },
+  async connect() {
+    if (!('hid' in navigator))
+      throw new Error('This browser has no WebHID. Use Chrome, Edge or Brave.');
+    throw new Error('Prototype: connecting to the DeskHop is not wired up yet.');
+  },
+  async saveLayout() {
+    if (!this.connected) throw new Error('Not connected to a DeskHop (prototype).');
+  },
+};
+
+/* =============================================================================
+ *  Layout model
+ *  Everything is in physical centimetres on the desk, x to the right, y down.
+ * ===========================================================================*/
+const STORE_KEY = 'deskhop-layout-prototype-v1';
+const ASPECTS = { '16:9': 16 / 9, '16:10': 16 / 10, '21:9': 64 / 27, '3:2': 3 / 2, '4:3': 4 / 3 };
+const EPS = 0.6;   /* cm: edges closer than this count as touching */
+const SNAP = 4;    /* cm: snap distance while dragging */
+const COMPUTERS = ['A', 'B'];
+
+function dims(m) {
+  const ar = ASPECTS[m.aspect] || 16 / 9;
+  const k = 2.54 * m.diag / Math.hypot(ar, 1);
+  const w = ar * k, h = k;
+  return m.portrait ? { w: h, h: w } : { w, h };
+}
+const rect = m => ({ x: m.x, y: m.y, ...dims(m) });
+
+function exampleLayout() {
+  const d = dims({ diag: 27, aspect: '16:9' });
+  const mon = (id, name, x, y) => ({ id, name, diag: 27, aspect: '16:9', portrait: false, x, y });
+  return {
+    computers: { A: { name: 'Mac 2' }, B: { name: 'Mac 1' } },
+    monitors: [
+      mon('m1', 'M2a / M1c', 0, 0),
+      mon('m2', 'M2b', 0, d.h),
+      mon('m3', 'M1a', d.w, 0),
+      mon('m4', 'M1b', 2 * d.w, 0),
+    ],
+    profiles: [
+      { name: 'Normal', owner: { m1: 'A', m2: 'A', m3: 'B', m4: 'B' }, main: {} },
+      { name: 'HDMI switch', owner: { m1: 'B', m2: 'A', m3: 'B', m4: 'B' }, main: {} },
+    ],
+    active: 0,
+  };
+}
+
+function loadLayout() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    return s && Array.isArray(s.monitors) && Array.isArray(s.profiles) && s.profiles.length ? s : null;
+  } catch { return null; }
+}
+function saveLayout() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(L)); } catch { /* private mode etc. */ }
+}
+
+let L = loadLayout() || exampleLayout();
+const ui = { selected: null, mode: 'edit', drag: null, view: null, cursor: null, cursorMon: null };
+
+const profile = () => L.profiles[L.active];
+const ownerOf = (id, p = profile()) => p.owner[id] || 'A';
+const cname = c => L.computers[c].name || `Output ${c}`;
+const byId = id => L.monitors.find(m => m.id === id);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmt = n => (Math.round(n * 10) / 10).toString();
+
+/* Shared edges between displays. axis 'h' = cross by moving left/right, 'v' = up/down.
+   'from' is the display on the left / on top. */
+function sharedEdges(monitors) {
+  const out = [];
+  for (let i = 0; i < monitors.length; i++)
+    for (let j = i + 1; j < monitors.length; j++)
+      for (const [pm, qm] of [[monitors[i], monitors[j]], [monitors[j], monitors[i]]]) {
+        const p = rect(pm), q = rect(qm);
+        if (Math.abs(p.x + p.w - q.x) < EPS) {
+          const y1 = Math.max(p.y, q.y), y2 = Math.min(p.y + p.h, q.y + q.h);
+          if (y2 - y1 > EPS) out.push({ from: pm, to: qm, axis: 'h', x1: q.x, x2: q.x, y1, y2, len: y2 - y1 });
+        }
+        if (Math.abs(p.y + p.h - q.y) < EPS) {
+          const x1 = Math.max(p.x, q.x), x2 = Math.min(p.x + p.w, q.x + q.w);
+          if (x2 - x1 > EPS) out.push({ from: pm, to: qm, axis: 'v', x1, x2, y1: q.y, y2: q.y, len: x2 - x1 });
+        }
+      }
+  return out;
+}
+
+function overlaps(a, b) {
+  const p = rect(a), q = rect(b);
+  return Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > EPS &&
+         Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > EPS;
+}
+
+function analyze(p = profile()) {
+  const edges = sharedEdges(L.monitors);
+  const cross = edges.filter(e => ownerOf(e.from.id, p) !== ownerOf(e.to.id, p));
+  const local = edges.filter(e => ownerOf(e.from.id, p) === ownerOf(e.to.id, p));
+  const warnings = [];
+  const main = {};
+
+  for (let i = 0; i < L.monitors.length; i++)
+    for (let j = i + 1; j < L.monitors.length; j++)
+      if (overlaps(L.monitors[i], L.monitors[j]))
+        warnings.push(`${L.monitors[i].name} and ${L.monitors[j].name} overlap.`);
+
+  for (const c of COMPUTERS) {
+    const mine = L.monitors.filter(m => ownerOf(m.id, p) === c);
+    if (!mine.length) { warnings.push(`${cname(c)} has no displays in this profile.`); continue; }
+
+    /* Are this computer's displays one connected block? macOS requires that. */
+    const seen = new Set([mine[0].id]), queue = [mine[0]];
+    while (queue.length) {
+      const m = queue.shift();
+      for (const e of local) {
+        const other = e.from === m ? e.to : e.to === m ? e.from : null;
+        if (other && ownerOf(other.id, p) === c && !seen.has(other.id)) { seen.add(other.id); queue.push(other); }
+      }
+    }
+    if (seen.size !== mine.length)
+      warnings.push(`${cname(c)}'s displays don't touch each other. macOS always joins them, so the cursor won't follow the desk.`);
+
+    /* Main display: the one chosen, else the one with the longest edge to the other computer. */
+    const chosen = p.main[c];
+    if (chosen && mine.some(m => m.id === chosen)) main[c] = chosen;
+    else {
+      let best = mine[0].id, bestLen = -1;
+      for (const e of cross) for (const m of [e.from, e.to])
+        if (ownerOf(m.id, p) === c && e.len > bestLen) { best = m.id; bestLen = e.len; }
+      main[c] = best;
+    }
+  }
+
+  if (!cross.length && L.monitors.length)
+    warnings.push('No edge touches both computers: the mouse cannot cross, only the keyboard shortcut switches.');
+
+  return { cross, local, warnings, main };
+}
+
+/* What the firmware would keep per computer: each display as a rectangle in that
+   computer's 0..32767 absolute space (its own bounding box), as macOS would see it if
+   the arrangement in System Settings matches the desk. */
+function firmwarePreview(p = profile()) {
+  const out = {};
+  for (const c of COMPUTERS) {
+    const mine = L.monitors.filter(m => ownerOf(m.id, p) === c).map(m => ({ m, r: rect(m) }));
+    if (!mine.length) { out[c] = []; continue; }
+    const x0 = Math.min(...mine.map(o => o.r.x)), y0 = Math.min(...mine.map(o => o.r.y));
+    const w = Math.max(...mine.map(o => o.r.x + o.r.w)) - x0, h = Math.max(...mine.map(o => o.r.y + o.r.h)) - y0;
+    const nx = v => Math.round((v - x0) / w * 32767), ny = v => Math.round((v - y0) / h * 32767);
+    out[c] = mine.map(({ m, r }) => ({ name: m.name, x1: nx(r.x), y1: ny(r.y), x2: nx(r.x + r.w), y2: ny(r.y + r.h) }));
+  }
+  return out;
+}
+
+/* =============================================================================
+ *  Rendering
+ * ===========================================================================*/
+const desk = $('#desk');
+
+function computeView() {
+  const rs = L.monitors.map(rect);
+  if (!rs.length) return { x: -60, y: -40, w: 200, h: 120 };
+  const pad = 22;
+  const x1 = Math.min(...rs.map(r => r.x)) - pad, y1 = Math.min(...rs.map(r => r.y)) - pad;
+  const x2 = Math.max(...rs.map(r => r.x + r.w)) + pad, y2 = Math.max(...rs.map(r => r.y + r.h)) + pad;
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+function renderTabs() {
+  $('#tabs').innerHTML = L.profiles.map((p, i) =>
+    `<button data-profile="${i}" aria-selected="${i === L.active}" title="Double-click to rename">${esc(p.name)}</button>`).join('');
+}
+
+function renderDesk() {
+  if (!ui.drag || !ui.view) ui.view = computeView();
+  const v = ui.view, p = profile(), A = analyze(p);
+  desk.attr('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+  desk.setAttribute('class', ui.mode);
+
+  let s = `<defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M10 0H0V10" fill="none" stroke="#e8ebf0" stroke-width=".3"/></pattern></defs>
+    <rect x="${v.x - 1000}" y="${v.y - 1000}" width="${v.w + 2000}" height="${v.h + 2000}" fill="url(#grid)" data-bg/>`;
+
+  const activeOwner = ui.mode === 'test' && ui.cursorMon ? ownerOf(ui.cursorMon) : null;
+  for (const m of L.monitors) {
+    const r = rect(m), o = ownerOf(m.id), isMain = A.main[o] === m.id;
+    const cls = ['mon', `own-${o}`, ui.selected === m.id && ui.mode === 'edit' ? 'sel' : '',
+                 activeOwner && activeOwner !== o ? 'dim' : ''].join(' ');
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    s += `<g class="${cls}" data-id="${m.id}">
+      <rect class="body" x="${r.x + .4}" y="${r.y + .4}" width="${r.w - .8}" height="${r.h - .8}" rx="1"/>
+      ${isMain ? `<rect class="menubar" x="${r.x + .4}" y="${r.y + .4}" width="${r.w - .8}" height="1.6" rx=".6"/>` : ''}
+      <text class="name" x="${cx}" y="${cy - 2.6}">${esc(m.name)}</text>
+      <text class="sub" x="${cx}" y="${cy + 2}">${esc(cname(o))}${isMain ? ' · main display' : ''}</text>
+      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${m.diag}" ${m.aspect}${m.portrait ? ' · portrait' : ''}</text>
+    </g>`;
+  }
+  for (const e of A.local)
+    s += `<line class="edge local" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>`;
+  for (const e of A.cross) {
+    const mx = (e.x1 + e.x2) / 2, my = (e.y1 + e.y2) / 2;
+    s += `<line class="edge cross" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>
+      <g class="xmark"><circle cx="${mx}" cy="${my}" r="3.4"/><text x="${mx}" y="${my}">${e.axis === 'h' ? '↔' : '↕'}</text></g>`;
+  }
+  if (ui.mode === 'test' && ui.cursor) {
+    const { x, y } = ui.cursor;
+    s += `<path class="cursor" d="M${x} ${y} l0 6 l1.5 -1.5 l1.4 3 l1.2 -.55 l-1.4 -2.95 l2.2 0 z"/>`;
+  }
+  desk.innerHTML = s;
+
+  $('#modeHint').textContent = ui.mode === 'edit'
+    ? 'Drag displays to match your desk; edges snap together. Double-click a display to give it to the other computer in this profile.'
+    : 'Move your mouse over the desk: the cursor only crosses where displays touch, like it would with the DeskHop.';
+}
+
+function macPreview(c, p, A) {
+  const mine = L.monitors.filter(m => ownerOf(m.id, p) === c);
+  if (!mine.length) return `<div class="mac"><strong>${esc(cname(c))}</strong><p>No displays in this profile.</p></div>`;
+  const rs = mine.map(m => ({ m, r: rect(m) }));
+  const x0 = Math.min(...rs.map(o => o.r.x)) - 4, y0 = Math.min(...rs.map(o => o.r.y)) - 4;
+  const x1 = Math.max(...rs.map(o => o.r.x + o.r.w)) + 4, y1 = Math.max(...rs.map(o => o.r.y + o.r.h)) + 4;
+  const body = rs.map(({ m, r }) => `
+    <rect x="${r.x + .6}" y="${r.y + .6}" width="${r.w - 1.2}" height="${r.h - 1.2}" rx="1.2"
+          fill="#fff" stroke="var(--${c})" stroke-width=".8"/>
+    ${A.main[c] === m.id ? `<rect x="${r.x + .6}" y="${r.y + .6}" width="${r.w - 1.2}" height="2.4" fill="var(--ink)" opacity=".6"/>` : ''}
+    <text x="${r.x + r.w / 2}" y="${r.y + r.h / 2 + 1}" font-size="5" text-anchor="middle" dominant-baseline="middle">${esc(m.name)}</text>`).join('');
+  const main = byId(A.main[c]);
+  return `<div class="mac"><strong><span class="chip ${c}"></span> ${esc(cname(c))}</strong>
+    <svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}">${body}</svg>
+    <p>System Settings › Displays › Arrange: place them like this, with the menu bar on <b>${esc(main ? main.name : '?')}</b>.</p></div>`;
+}
+
+function renderSide() {
+  const p = profile(), A = analyze(p), m = byId(ui.selected);
+  let s = `<div class="card"><h2>Computers</h2>
+    ${COMPUTERS.map(c => `<div class="row"><span class="chip ${c}"></span>
+      <label style="min-width:62px">Output ${c}</label>
+      <input type="text" data-comp="${c}" value="${esc(L.computers[c].name)}"></div>`).join('')}
+  </div>`;
+
+  if (m) {
+    const o = ownerOf(m.id);
+    s += `<div class="card"><h2>Display</h2>
+      <div class="row"><label>Name</label><input type="text" data-field="name" value="${esc(m.name)}"></div>
+      <div class="row"><label>Size</label><input type="number" data-field="diag" min="10" max="60" step="0.5" value="${m.diag}" style="width:70px"> inches
+        <select data-field="aspect">${Object.keys(ASPECTS).map(a => `<option${a === m.aspect ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
+      <div class="row"><label>Orientation</label><div class="seg">
+        <button data-portrait="0" aria-pressed="${!m.portrait}">Landscape</button>
+        <button data-portrait="1" aria-pressed="${!!m.portrait}">Portrait</button></div></div>
+      <div class="row"><label>In “${esc(p.name)}”</label><div class="seg">
+        ${COMPUTERS.map(c => `<button class="own-${c}" data-owner="${c}" aria-pressed="${o === c}">${esc(cname(c))}</button>`).join('')}</div></div>
+      <div class="row"><label>Menu bar</label>
+        <label style="min-width:0;color:inherit"><input type="checkbox" data-main ${A.main[o] === m.id ? 'checked' : ''}>
+        main display of ${esc(cname(o))}</label></div>
+      <div class="row" style="margin-top:12px"><button class="danger" id="delMon">Remove display</button></div>
+    </div>`;
+  } else {
+    s += `<div class="card"><h2>Display</h2><p class="hint">Click a display to edit its size, orientation and which computer it belongs to in each profile.</p></div>`;
+  }
+
+  s += `<div class="card"><h2>Profile</h2>
+    <div class="row"><label>Name</label><input type="text" id="profileName" value="${esc(p.name)}"></div>
+    <p class="hint" style="margin-top:8px">On the DeskHop each profile would get a keyboard shortcut, to tell it when you flip the HDMI switch.</p>
+    ${L.profiles.length > 1 ? '<div class="row" style="margin-top:8px"><button class="danger" id="delProfile">Delete profile</button></div>' : ''}
+  </div>`;
+
+  s += `<div class="card"><h2>Crossings between computers</h2>
+    ${A.cross.length ? `<ul class="list">${A.cross.map(e => `<li>
+        <span><span class="chip ${ownerOf(e.from.id)}"></span> ${esc(e.from.name)} ${e.axis === 'h' ? '↔' : '↕'}
+        <span class="chip ${ownerOf(e.to.id)}"></span> ${esc(e.to.name)}</span>
+        <span class="axis">${e.axis === 'h' ? 'left / right' : 'up / down'} · ${fmt(e.len)} cm</span></li>`).join('')}</ul>`
+      : '<p class="hint">None yet.</p>'}
+    ${A.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
+  </div>`;
+
+  s += `<div class="card"><h2>Arrange in macOS</h2>${COMPUTERS.map(c => macPreview(c, p, A)).join('')}</div>`;
+
+  const fw = firmwarePreview(p);
+  s += `<div class="card"><details><summary>What the DeskHop would store</summary>
+    ${COMPUTERS.map(c => `<p style="margin:10px 0 4px"><span class="chip ${c}"></span> ${esc(cname(c))}</p>
+      <table><tr><th>Display</th><th>x1</th><th>y1</th><th>x2</th><th>y2</th></tr>
+      ${fw[c].map(r => `<tr><td>${esc(r.name)}</td><td>${r.x1}</td><td>${r.y1}</td><td>${r.x2}</td><td>${r.y2}</td></tr>`).join('')}
+      </table>`).join('')}
+    <p class="hint" style="margin-top:8px">Each display as a rectangle in that computer's absolute 0–32767 space:
+      about ${L.profiles.length * L.monitors.length * 9} bytes for all profiles.</p>
+  </details></div>`;
+
+  $('#side').innerHTML = s;
+}
+
+function renderAll() {
+  renderTabs();
+  renderDesk();
+  renderSide();
+  saveLayout();
+}
+
+/* =============================================================================
+ *  Interaction
+ * ===========================================================================*/
+function svgPoint(event) {
+  const pt = desk.createSVGPoint();
+  pt.x = event.clientX; pt.y = event.clientY;
+  return pt.matrixTransform(desk.getScreenCTM().inverse());
+}
+
+function snap(m, x, y) {
+  const d = dims(m);
+  let bx = Math.round(x * 2) / 2, by = Math.round(y * 2) / 2, dx = SNAP, dy = SNAP;
+  for (const o of L.monitors) {
+    if (o === m) continue;
+    const q = rect(o);
+    for (const cx of [q.x, q.x + q.w, q.x - d.w, q.x + q.w - d.w, q.x + (q.w - d.w) / 2]) {
+      const dist = Math.abs(x - cx);
+      if (dist < dx) { dx = dist; bx = cx; }
+    }
+    for (const cy of [q.y, q.y + q.h, q.y - d.h, q.y + q.h - d.h, q.y + (q.h - d.h) / 2]) {
+      const dist = Math.abs(y - cy);
+      if (dist < dy) { dy = dist; by = cy; }
+    }
+  }
+  return { x: bx, y: by };
+}
+
+const contains = (r, pt) => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+const clampTo = (r, pt) => ({ x: Math.min(Math.max(pt.x, r.x + .5), r.x + r.w - .5), y: Math.min(Math.max(pt.y, r.y + .5), r.y + r.h - .5) });
+
+function testMove(pt) {
+  const inside = L.monitors.find(m => contains(rect(m), pt));
+  const current = ui.cursorMon && byId(ui.cursorMon);
+
+  if (!current) {
+    if (inside) { ui.cursorMon = inside.id; ui.cursor = pt; $logs.info(`Cursor on ${inside.name} (${cname(ownerOf(inside.id))})`); }
+  } else if (inside === current) {
+    ui.cursor = pt;
+  } else if (inside && sharedEdges([current, inside]).length) {
+    const from = ownerOf(current.id), to = ownerOf(inside.id);
+    const axis = sharedEdges([current, inside])[0].axis === 'h' ? 'left/right' : 'up/down';
+    if (from !== to) $logs.success(`Switch ${cname(from)} → ${cname(to)}  (${current.name} → ${inside.name}, ${axis})`);
+    else $logs.info(`${cname(to)}: ${current.name} → ${inside.name}`);
+    ui.cursorMon = inside.id;
+    ui.cursor = pt;
+  } else {
+    ui.cursor = clampTo(rect(current), pt);
+  }
+  renderDesk();
+}
+
+desk.on('pointerdown', event => {
+  if (ui.mode !== 'edit') return;
+  const g = event.target.closest('.mon');
+  if (!g) { ui.selected = null; renderAll(); return; }
+  const m = byId(g.dataset.id);
+  const pt = svgPoint(event);
+  ui.selected = m.id;
+  ui.drag = { m, dx: pt.x - m.x, dy: pt.y - m.y, moved: false };
+  desk.setPointerCapture(event.pointerId);
+  renderAll();
+});
+
+desk.on('pointermove', event => {
+  const pt = svgPoint(event);
+  if (ui.mode === 'test') return testMove(pt);
+  if (!ui.drag) return;
+  const { m, dx, dy } = ui.drag;
+  const s = snap(m, pt.x - dx, pt.y - dy);
+  if (s.x !== m.x || s.y !== m.y) { m.x = s.x; m.y = s.y; ui.drag.moved = true; renderDesk(); }
+});
+
+desk.on('pointerup', () => {
+  if (!ui.drag) return;
+  const moved = ui.drag.moved;
+  ui.drag = null;
+  if (moved) renderAll();
+});
+
+desk.on('dblclick', event => {
+  if (ui.mode !== 'edit') return;
+  const g = event.target.closest('.mon');
+  if (!g) return;
+  const p = profile(), id = g.dataset.id;
+  p.owner[id] = ownerOf(id) === 'A' ? 'B' : 'A';
+  $logs.info(`In “${p.name}”, ${byId(id).name} now belongs to ${cname(p.owner[id])}`);
+  renderAll();
+});
+
+document.addEventListener('keydown', event => {
+  if (ui.mode !== 'edit' || !ui.selected || event.target.closest('input, select, textarea')) return;
+  const step = event.shiftKey ? 10 : 1, m = byId(ui.selected);
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (!moves[event.key]) return;
+  event.preventDefault();
+  m.x += moves[event.key][0];
+  m.y += moves[event.key][1];
+  renderAll();
+});
+
+$('#tabs').on('click', event => {
+  const b = event.target.closest('[data-profile]');
+  if (!b) return;
+  L.active = Number(b.dataset.profile);
+  ui.cursor = ui.cursorMon = null;
+  $logs.info(`Profile: ${profile().name}`);
+  renderAll();
+});
+
+$('#tabs').on('dblclick', event => {
+  if (event.target.closest('[data-profile]')) $('#profileName')?.select();
+});
+
+$('#dupProfile').on('click', () => {
+  const p = profile();
+  L.profiles.push({ name: `${p.name} copy`, owner: { ...p.owner }, main: { ...p.main } });
+  L.active = L.profiles.length - 1;
+  renderAll();
+  $('#profileName').select();
+});
+
+$('#mode').on('click', event => {
+  const b = event.target.closest('[data-mode]');
+  if (!b) return;
+  ui.mode = b.dataset.mode;
+  ui.cursor = ui.cursorMon = null;
+  $$('#mode button').forEach(x => x.attr('aria-pressed', String(x === b)));
+  renderDesk();
+});
+
+$('#addMon').on('click', () => {
+  const rs = L.monitors.map(rect);
+  const x = rs.length ? Math.max(...rs.map(r => r.x + r.w)) : 0;
+  const y = rs.length ? Math.min(...rs.map(r => r.y)) : 0;
+  const id = `m${Date.now().toString(36)}`;
+  L.monitors.push({ id, name: `Display ${L.monitors.length + 1}`, diag: 24, aspect: '16:9', portrait: false, x, y });
+  for (const p of L.profiles) p.owner[id] = 'B';
+  ui.selected = id;
+  ui.mode = 'edit';
+  $$('#mode button').forEach(x => x.attr('aria-pressed', String(x.dataset.mode === 'edit')));
+  renderAll();
+});
+
+/* Side panel: one set of delegated handlers. 'input' updates live, 'change' re-renders. */
+const side = $('#side');
+side.on('input', event => {
+  const t = event.target, m = byId(ui.selected);
+  if (t.dataset.comp) L.computers[t.dataset.comp].name = t.value;
+  else if (t.id === 'profileName') { profile().name = t.value; renderTabs(); }
+  else if (m && t.dataset.field === 'name') m.name = t.value;
+  else if (m && t.dataset.field === 'diag' && Number(t.value) >= 10) m.diag = Number(t.value);
+  else return;
+  renderDesk();
+  saveLayout();
+});
+
+side.on('change', event => {
+  const t = event.target, m = byId(ui.selected);
+  if (m && t.dataset.field === 'aspect') m.aspect = t.value;
+  else if (m && t.hasAttribute('data-main')) {
+    const o = ownerOf(m.id);
+    if (t.checked) profile().main[o] = m.id; else delete profile().main[o];
+  }
+  renderAll();
+});
+
+side.on('click', event => {
+  const t = event.target.closest('button');
+  if (!t) return;
+  const m = byId(ui.selected), p = profile();
+  if (m && t.dataset.portrait !== undefined) m.portrait = t.dataset.portrait === '1';
+  else if (m && t.dataset.owner) p.owner[m.id] = t.dataset.owner;
+  else if (m && t.id === 'delMon') {
+    L.monitors = L.monitors.filter(x => x !== m);
+    for (const q of L.profiles) { delete q.owner[m.id]; for (const c in q.main) if (q.main[c] === m.id) delete q.main[c]; }
+    $logs.info(`Removed ${m.name}`);
+    ui.selected = null;
+  } else if (t.id === 'delProfile') {
+    $logs.info(`Deleted profile ${p.name}`);
+    L.profiles.splice(L.active, 1);
+    L.active = Math.max(0, L.active - 1);
+  } else return;
+  renderAll();
+});
+
+function openExport() {
+  $('#exportPre').textContent = JSON.stringify({
+    computers: L.computers,
+    monitors: L.monitors.map(m => ({ ...m, x: +fmt(m.x), y: +fmt(m.y) })),
+    profiles: L.profiles.map(p => ({ ...p, crossings: analyze(p).cross.map(e => `${e.from.name} ${e.axis === 'h' ? '<->' : '^v'} ${e.to.name}`), firmware: firmwarePreview(p) })),
+  }, null, 2);
+  $('#exportDlg').showModal();
+}
+
+function resetExample() {
+  L = exampleLayout();
+  ui.selected = ui.cursor = ui.cursorMon = null;
+  $logs.info('Loaded the example layout');
+  renderAll();
+}
+
+window.addEventListener('resize', () => renderDesk());
+renderAll();
+$logs.info('Prototype loaded. Changes are kept in this browser only.');
+</script>
+</body>
+</html>
