@@ -1,302 +1,13 @@
-<!DOCTYPE html>
-<!--
-  DeskHop display layout editor - PROTOTYPE.
-
-  Standalone page to try out a visual way of describing where every display sits on the desk,
-  which computer owns it, and how that changes between profiles (e.g. an HDMI switch moving
-  one display from one computer to the other). It does not talk to the device yet: nothing
-  here is stored on the DeskHop, only in this browser's localStorage.
-
-  The small helper library at the top of the script is adapted from mini.js in
-  https://github.com/jgermade/esp32-wifi-server (data/web/mini.js), with $http swapped
-  for a WebHID-shaped $hid, since the DeskHop has no network.
--->
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DeskHop · Display layout (prototype)</title>
-<style>
-:root {
-  --bg: #f5f6f8; --panel: #fff; --ink: #1c2230; --muted: #687083; --line: #dfe3ea;
-  --A: #2f6fde; --A-soft: #dfe9fb; --B: #d9731f; --B-soft: #fbe7d6;
-  --warn: #b3261e; --warn-soft: #fbe3e1; --ok: #1e7e34; --radius: 10px;
-}
-* { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-header { display: flex; align-items: center; gap: 10px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-header h1 { font-size: 16px; margin: 0; font-weight: 650; }
-.tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #eef0f4; color: var(--muted); }
-.spacer { flex: 1; }
-button, input, select { font: inherit; color: inherit; }
-button { border: 1px solid var(--line); background: var(--panel); padding: 5px 11px; border-radius: 8px; cursor: pointer; }
-button:hover { border-color: #b8bfcb; }
-button:disabled { opacity: .5; cursor: default; }
-button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-button.danger { color: var(--warn); }
-input[type=text], input[type=number], select { border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; background: #fff; min-width: 0; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; padding: 16px 20px; align-items: start; }
-@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
-.card + .card { margin-top: 12px; }
-.card h2 { font-size: 12px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.row + .row { margin-top: 8px; }
-.row label { color: var(--muted); min-width: 92px; }
-.row input[type=text] { flex: 1; }
-.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-.tabs button[aria-selected=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; border-radius: 0; padding: 5px 10px; }
-.seg button + button { border-left: 1px solid var(--line); }
-.seg button[aria-pressed=true] { background: #e9ecf2; font-weight: 600; }
-.seg button.own-A[aria-pressed=true] { background: var(--A-soft); color: var(--A); }
-.seg button.own-B[aria-pressed=true] { background: var(--B-soft); color: var(--B); }
-.hint { color: var(--muted); font-size: 13px; margin: 0; }
-.chip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
-.chip.A { background: var(--A); } .chip.B { background: var(--B); }
-
-#desk { display: block; width: 100%; height: 460px; background: #fbfbfc; border: 1px solid var(--line); border-radius: 8px; touch-action: none; user-select: none; }
-#desk.test { cursor: none; }
-.mon .body { stroke-width: .5; }
-.mon.own-A .body { fill: var(--A-soft); stroke: var(--A); }
-.mon.own-B .body { fill: var(--B-soft); stroke: var(--B); }
-.mon.sel .body { stroke-width: 1.1; stroke-dasharray: 2 1; }
-.mon.dim { opacity: .35; }
-.mon .menubar { fill: var(--ink); opacity: .55; }
-.mon text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
-.mon .name { font-size: 4px; font-weight: 650; fill: var(--ink); }
-.mon .sub { font-size: 2.6px; fill: var(--muted); }
-.mon.own-A .sub { fill: var(--A); } .mon.own-B .sub { fill: var(--B); }
-.edit .mon { cursor: grab; }
-.edge { pointer-events: none; stroke-linecap: round; }
-.edge.local { stroke: #9aa3b2; stroke-width: .5; stroke-dasharray: 1.2 1.2; }
-.edge.cross { stroke: var(--ink); stroke-width: 1.3; }
-.xmark circle { fill: var(--ink); }
-.xmark text { fill: #fff; font-size: 4px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.cursor { fill: #fff; stroke: #000; stroke-width: .35; pointer-events: none; }
-
-ul.list { list-style: none; padding: 0; margin: 0; }
-ul.list li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
-ul.list li:first-child { border-top: 0; }
-ul.list .axis { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 8px; }
-.mac { margin-top: 10px; }
-.mac svg { display: block; width: 100%; height: 130px; background: #f3f4f7; border-radius: 8px; }
-.mac p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 3px 4px; border-top: 1px solid var(--line); }
-th { color: var(--muted); font-weight: 600; }
-details summary { cursor: pointer; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 650; }
-#log { margin: 12px 0 0; height: 110px; overflow: auto; background: #151a24; color: #e8eaef; border-radius: 8px; padding: 8px 10px; font: 12px/1.5 ui-monospace, Menlo, monospace; }
-dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; width: min(640px, 92vw); }
-dialog pre { max-height: 50vh; overflow: auto; background: #f3f4f7; padding: 10px; border-radius: 8px; font-size: 12px; }
-</style>
-</head>
-<body>
-
-<header>
-  <h1>DeskHop · Display layout</h1>
-  <span class="tag">prototype · not connected to the device</span>
-  <span class="spacer"></span>
-  <button @click="$hid.connect()"
-          @click:start="this.disabled = true"
-          @click:success="$logs.success('Connected to DeskHop')"
-          @click:error="$logs.error($error.message)"
-          @click:finally="this.disabled = false">Connect DeskHop</button>
-  <button @click="$hid.saveLayout(L)"
-          @click:start="this.disabled = true"
-          @click:success="$logs.success('Layout saved to the device')"
-          @click:error="$logs.error($error.message)"
-          @click:finally="this.disabled = false">Save to device</button>
-  <button @click="openExport()">Export JSON</button>
-  <select id="startFrom" title="Replace the layout with a starting point" style="max-width: 180px">
-    <option value="" selected disabled>Start over from…</option>
-    <option value="device">Current DeskHop settings</option>
-    <option value="example">Example: two Macs and an HDMI switch</option>
-  </select>
-</header>
-
-<main>
-  <section>
-    <div class="card">
-      <div class="toolbar">
-        <div class="tabs" id="tabs"></div>
-        <button id="dupProfile" title="Copy this profile into a new one">+ Profile</button>
-        <span class="spacer"></span>
-        <div class="seg" id="mode">
-          <button data-mode="edit" aria-pressed="true">Arrange</button>
-          <button data-mode="test" aria-pressed="false">Try the mouse</button>
-        </div>
-        <button id="addMon">+ Display</button>
-        <span class="hint" id="limits"></span>
-      </div>
-      <svg id="desk" class="edit" xmlns="http://www.w3.org/2000/svg" data-no-directives></svg>
-      <div class="toolbar" style="margin: 10px 0 0">
-        <p class="hint" id="modeHint"></p>
-      </div>
-      <pre id="log"><code></code></pre>
-    </div>
-  </section>
-
-  <aside id="side"></aside>
-</main>
-
-<dialog id="exportDlg">
-  <h2 style="margin-top:0;font-size:15px">Layout as JSON</h2>
-  <pre id="exportPre"></pre>
-  <div class="row">
-    <button @click="navigator.clipboard.writeText($('#exportPre').textContent)"
-            @click:success="$logs.success('Copied to clipboard')"
-            @click:error="$logs.error('Could not copy: ' + $error.message)">Copy</button>
-    <span class="spacer"></span>
-    <button @click="$('#exportDlg').close()">Close</button>
-  </div>
-</dialog>
-
-<script>
-/* =============================================================================
- *  mini.js - adapted from jgermade/esp32-wifi-server (data/web/mini.js)
- *  Changes: no $http (the DeskHop has no network, see $hid below); the directive
- *  observer only looks at nodes that were added instead of the whole document,
- *  and skips subtrees marked data-no-directives (the editor redraws a lot);
- *  duplicate event attributes are detected per element; error handlers get $error.
- * ===========================================================================*/
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-
-Object.assign(Element.prototype, {
-  attr(name, value) {
-    if (arguments.length === 1) return this.getAttribute(name);
-    if (value === null || value === undefined) this.removeAttribute(name);
-    else this.setAttribute(name, value);
-    return this;
-  },
-  on(event, handler, options) {
-    this.addEventListener(event, handler, options);
-    return this;
-  },
-});
-
-const $logs = {
-  colors: { info: '#e8eaef', success: '#7ee093', error: '#ff8a80' },
-  log(msg, type = 'info') {
-    console.log(`%c[${type}]`, `color: ${$logs.colors[type]}`, msg);
-    const el = $('#log code');
-    if (!el) return;
-    const line = document.createElement('div');
-    line.textContent = msg;
-    line.style.color = $logs.colors[type] || $logs.colors.info;
-    el.appendChild(line);
-    el.parentElement.scrollTop = el.parentElement.scrollHeight;
-  },
-  info: msg => $logs.log(msg, 'info'),
-  success: msg => $logs.log(msg, 'success'),
-  error: msg => $logs.log(msg, 'error'),
-};
-
-const $directive = (() => {
-  const directives = [];
-  let counter = 0;
-
-  const within = (root, test) => {
-    if (root.nodeType !== 1 || root.closest('[data-no-directives]')) return [];
-    const found = test(root) ? [root] : [];
-    root.querySelectorAll('*').forEach(el => { if (test(el)) found.push(el); });
-    return found;
-  };
-
-  const apply = root => {
-    for (const d of directives)
-      for (const el of within(root, d.test)) {
-        if (el[d.key]) continue;
-        el[d.key] = true;
-        d.fn(el);
-      }
-  };
-
-  new MutationObserver(mutations => {
-    for (const m of mutations) m.addedNodes.forEach(apply);
-  }).observe(document.documentElement, { childList: true, subtree: true });
-
-  return (test, fn) => {
-    directives.push({ key: Symbol(`directive${counter++}`), test, fn });
-    apply(document.documentElement);
-  };
-})();
-
-const eventModifiers = {
-  prevent: event => event.preventDefault(),
-  stop: event => event.stopPropagation(),
-};
-
-const compileHandler = src => new Function('$event', '$error', `return (${src})`);
-const hasEventAttr = el => Array.from(el.attributes).some(a => a.name.startsWith('@'));
-
-/* @event="..." with optional @event:start, :success, :error and :finally */
-$directive(hasEventAttr, el => {
-  const attrs = Array.from(el.attributes);
-  const seen = new Set();
-
-  for (const attr of attrs) {
-    if (!attr.name.startsWith('@') || attr.name.includes(':')) continue;
-    const [eventName, ...modifiers] = attr.name.slice(1).split('.');
-    if (seen.has(eventName))
-      throw new Error(`Event ${eventName} defined several times for this element.`);
-    seen.add(eventName);
-
-    const action = compileHandler(attr.value);
-    const phases = {};
-    for (const a of attrs) {
-      const parts = a.name.split(':');
-      if (parts[0] !== `@${eventName}`) continue;
-      if (parts.length > 2) throw new Error(`Invalid event result handler attribute: ${a.name}`);
-      if (parts.length === 2) phases[parts[1]] = compileHandler(a.value);
-    }
-
-    el.addEventListener(eventName, async event => {
-      modifiers.forEach(mod => eventModifiers[mod]?.(event));
-      phases.start?.call(el, event);
-      try {
-        await action.call(el, event);
-        phases.success?.call(el, event);
-      } catch (error) {
-        if (!phases.error) { $logs.error(error.message || String(error)); throw error; }
-        phases.error.call(el, event, error);
-      } finally {
-        phases.finally?.call(el, event);
-      }
-    });
-  }
-});
-
-$directive(el => el.hasAttribute('@init'), el => el.dispatchEvent(new Event('init')));
-
-/* $hid: the WebHID counterpart of mini.js' $http. Stubbed in this prototype. */
-const $hid = {
-  device: null,
-  get connected() { return !!(this.device && this.device.opened); },
-  async connect() {
-    if (!('hid' in navigator))
-      throw new Error('This browser has no WebHID. Use Chrome, Edge or Brave.');
-    throw new Error('Prototype: connecting to the DeskHop is not wired up yet.');
-  },
-  async saveLayout() {
-    if (!this.connected) throw new Error('Not connected to a DeskHop (prototype).');
-  },
-};
-
 /* =============================================================================
  *  Layout model
  *  Everything is in physical centimetres on the desk, x to the right, y down.
  * ===========================================================================*/
-const STORE_KEY = 'deskhop-layout-prototype-v4';
+const STORE_KEY = 'deskhop-layout-draft-v1'; /* last layout seen, kept between visits */
 const EPS = 0.6;   /* cm: edges closer than this count as touching */
 const SNAP = 4;    /* cm: snap distance while dragging */
 const COMPUTERS = ['A', 'B'];
 
-/* The layout lives in the firmware's config in flash, which has a fixed size */
+/* The layout lives in the firmware's config in flash, which has a fixed size (layout.h) */
 const LIMITS = { perComputer: 4, displays: 8, profiles: 4 };
 
 /* Same numbers as enum os_type_e in the firmware. 'res' is what each display's size is called
@@ -347,11 +58,11 @@ function dims(m) {
 const rect = m => ({ x: m.x, y: m.y, ...dims(m) });
 
 function exampleLayout() {
-  const mon = (id, name, model, diag, ar) => ({ id, name, model, diag, ar, x: 0, y: 0 });
-  const dell = mon('m1', 'M2a / M1c', 'DELL P2421D (24" class)', 23.8, 16 / 9);
-  const low = mon('m2', 'M2b', 'Arzopa 14" (3:2)', 14, 3 / 2);
-  const sam = mon('m3', 'M1a', 'Samsung LS28AG700N (4K)', 28, 16 / 9);
-  const mbp = mon('m4', 'M1b', 'MacBook Pro 14" M4 Pro, built-in', 14.2, 1512 / 982);
+  const mon = (id, name, diag, ar) => ({ id, name, diag, ar, x: 0, y: 0 });
+  const dell = mon('m1', 'DELL P2421D', 23.8, 16 / 9);
+  const low = mon('m2', 'Arzopa 14"', 14, 3 / 2);
+  const sam = mon('m3', 'Samsung 28" 4K', 28, 16 / 9);
+  const mbp = mon('m4', 'MacBook Pro 14"', 14.2, 1512 / 982);
   const D = dims(dell), W = dims(low), S = dims(sam), M = dims(mbp);
 
   /* Guesses, to be dragged into place: the Arzopa centred under the DELL, the Samsung and
@@ -375,9 +86,9 @@ function exampleLayout() {
   };
 }
 
-/* The settings the firmware has today, per output: how many screens, the side it is on
-   relative to the other computer (pos: 1 left, 2 right) and its OS. The defaults below are
-   those of src/defaults.c and user_config.h. */
+/* The legacy settings, per output: how many screens, the side it is on relative to the other
+   computer (pos: 1 left, 2 right) and its OS. Defaults as in src/defaults.c and user_config.h;
+   settings.js replaces them with the device's values. Same conversion as layout_from_legacy(). */
 const DEFAULT_LEGACY = { A: { screen_count: 1, pos: 2, os: 2 }, B: { screen_count: 1, pos: 1, os: 1 } };
 
 /* Turn today's settings into a layout: each output's main screen next to the border, its
@@ -390,7 +101,7 @@ function fromLegacy(cfg) {
     const dir = cfg[c].pos === 2 ? 1 : -1;
     for (let i = 0; i < cfg[c].screen_count; i++) {
       const id = `${c.toLowerCase()}${i + 1}`;
-      monitors.push({ id, name: `${c}${i + 1}`, model: '', diag: 24, ar: 16 / 9, x: dir > 0 ? i * d.w : -(i + 1) * d.w, y: 0 });
+      monitors.push({ id, name: `${c}${i + 1}`, diag: 24, ar: 16 / 9, x: dir > 0 ? i * d.w : -(i + 1) * d.w, y: 0 });
       owner[id] = c;
     }
   }
@@ -414,6 +125,7 @@ function saveLayout() {
 
 let L = loadLayout() || fromLegacy(DEFAULT_LEGACY);
 const ui = { selected: null, mode: 'edit', drag: null, view: null, cursor: null, cursorMon: null };
+let legacy = JSON.parse(JSON.stringify(DEFAULT_LEGACY));
 
 const profile = () => L.profiles[L.active];
 const ownerOf = (id, p = profile()) => p.owner[id] || 'A';
@@ -599,7 +311,7 @@ function renderDesk() {
       <path d="M10 0H0V10" fill="none" stroke="#e8ebf0" stroke-width=".3"/></pattern></defs>
     <rect x="${v.x - 1000}" y="${v.y - 1000}" width="${v.w + 2000}" height="${v.h + 2000}" fill="url(#grid)" data-bg/>`;
 
-  const activeOwner = ui.mode === 'test' && ui.cursorMon ? ownerOf(ui.cursorMon) : null;
+  const activeOwner = ui.mode !== 'edit' && ui.cursorMon ? ownerOf(ui.cursorMon) : null;
   for (const m of L.monitors) {
     const r = rect(m), o = ownerOf(m.id), isMain = A.main[o] === m.id;
     const cls = ['mon', `own-${o}`, ui.selected === m.id && ui.mode === 'edit' ? 'sel' : '',
@@ -610,7 +322,7 @@ function renderDesk() {
       ${isMain ? `<rect class="menubar" x="${r.x + .4}" y="${r.y + .4}" width="${r.w - .8}" height="1.6" rx=".6"/>` : ''}
       <text class="name" x="${cx}" y="${cy - 2.6}">${esc(m.name)}</text>
       <text class="sub" x="${cx}" y="${cy + 2}">${esc(cname(o))}${isMain ? ' · main display' : ''}</text>
-      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${m.diag}" · ${resOf(m, p) ? resOf(m, p).join('×') + ' ' + osOf(o).unit : osOf(o).res + ' ?'}</text>
+      <text class="sub" x="${cx}" y="${cy + 5.6}" style="fill:var(--muted)">${fmt(m.diag)}" · ${resOf(m, p) ? resOf(m, p).join('×') + ' ' + osOf(o).unit : osOf(o).res + ' ?'}</text>
     </g>`;
   }
   for (const e of A.local)
@@ -620,15 +332,17 @@ function renderDesk() {
     s += `<line class="edge cross" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>
       <g class="xmark"><circle cx="${mx}" cy="${my}" r="3.4"/><text x="${mx}" y="${my}">${e.axis === 'h' ? '↔' : '↕'}</text></g>`;
   }
-  if (ui.mode === 'test' && ui.cursor) {
+  if (ui.mode !== 'edit' && ui.cursor) {
     const { x, y } = ui.cursor;
     s += `<path class="cursor" d="M${x} ${y} l0 6 l1.5 -1.5 l1.4 3 l1.2 -.55 l-1.4 -2.95 l2.2 0 z"/>`;
   }
   desk.innerHTML = s;
 
-  $('#modeHint').textContent = ui.mode === 'edit'
-    ? 'Drag displays to match your desk; edges snap together. Double-click a display to give it to the other computer in this profile.'
-    : 'Move your mouse over the desk: the cursor only crosses where displays touch, like it would with the DeskHop.';
+  $('#modeHint').textContent = {
+    edit: 'Drag displays to match your desk; edges snap together. Double-click a display to give it to the other computer in this profile.',
+    test: 'Move your mouse over the desk: the cursor only crosses where displays touch, like it would with the DeskHop.',
+    live: liveHint(),
+  }[ui.mode];
 }
 
 function osPreview(c, p, A) {
@@ -659,7 +373,7 @@ function renderSide() {
   let s = `<div class="card"><h2>Computers</h2>
     ${COMPUTERS.map(c => `<div class="row"><span class="chip ${c}"></span>
       <label style="min-width:62px">Output ${c}</label>
-      <input type="text" data-comp="${c}" value="${esc(L.computers[c].name)}">
+      <input type="text" data-comp="${c}" maxlength="15" value="${esc(L.computers[c].name)}">
       <select data-os="${c}">${Object.entries(OS).map(([v, o]) => `<option value="${v}"${Number(v) === L.computers[c].os ? ' selected' : ''}>${o.name}</option>`).join('')}</select></div>
       ${osOf(c).abs ? `<p class="hint" style="margin:2px 0 0 18px;font-size:12px">${esc(osOf(c).abs)}</p>` : ''}`).join('')}
   </div>`;
@@ -667,13 +381,13 @@ function renderSide() {
   if (m) {
     const o = ownerOf(m.id);
     s += `<div class="card"><h2>Display</h2>
-      <div class="row"><label>Name</label><input type="text" data-field="name" value="${esc(m.name)}"></div>
-      <div class="row"><label>Model</label><input type="text" data-field="model" value="${esc(m.model || '')}"></div>
-      <div class="row"><label>Size</label><input type="number" data-field="diag" min="10" max="60" step="0.1" value="${m.diag}" style="width:76px"> inches</div>
+      <div class="row"><label>Name</label><input type="text" data-field="name" maxlength="15" value="${esc(m.name)}"></div>
+      <div class="row"><label>Size</label><input type="number" data-field="diag" min="10" max="60" step="0.1" value="${fmt(m.diag)}" style="width:76px"> inches</div>
       <div class="row"><label>${esc(osOf(o).res)}</label>
         <input type="number" data-res="0" min="0" value="${resOf(m, p) ? resOf(m, p)[0] : ''}" placeholder="${ptsOf(m, p)[0]}" style="width:76px"> ×
         <input type="number" data-res="1" min="0" value="${resOf(m, p) ? resOf(m, p)[1] : ''}" placeholder="${ptsOf(m, p)[1]}" style="width:76px"> ${osOf(o).unit}</div>
-      <p class="hint" style="margin-top:6px">On ${esc(cname(o))}, with the displays of “${esc(p.name)}” connected. ${esc(osOf(o).where)}</p>
+      <p class="hint" style="margin-top:6px">On ${esc(cname(o))}, with the displays of “${esc(p.name)}” connected. ${esc(osOf(o).where)}
+        If you change the scaling on that computer, update it here and save again.</p>
       <div class="row"><label>In “${esc(p.name)}”</label><div class="seg">
         ${COMPUTERS.map(c => `<button class="own-${c}" data-owner="${c}" aria-pressed="${o === c}">${esc(cname(c))}</button>`).join('')}</div></div>
       <div class="row"><label>${esc(osOf(o).main[0].toUpperCase() + osOf(o).main.slice(1))}</label>
@@ -686,7 +400,7 @@ function renderSide() {
   }
 
   s += `<div class="card"><h2>Profile</h2>
-    <div class="row"><label>Name</label><input type="text" id="profileName" value="${esc(p.name)}"></div>
+    <div class="row"><label>Name</label><input type="text" id="profileName" maxlength="15" value="${esc(p.name)}"></div>
     <div class="row"><label>Shortcut</label><select id="profileHotkey">
       ${[0, ...HOTKEYS].map(n => `<option value="${n}"${(p.hotkey || 0) === n ? ' selected' : ''}>${hotkeyName(n)}</option>`).join('')}</select></div>
     ${p.hotkey && L.profiles.some(q => q !== p && q.hotkey === p.hotkey) ? `<div class="warn">Another profile uses the same shortcut.</div>` : ''}
@@ -706,13 +420,13 @@ function renderSide() {
   s += `<div class="card"><h2>Arrange on each computer</h2>${COMPUTERS.map(c => osPreview(c, p, A)).join('')}</div>`;
 
   const fw = firmwarePreview(p);
-  s += `<div class="card"><details><summary>What the DeskHop would store</summary>
+  s += `<div class="card"><details><summary>Where the cursor lands on each computer</summary>
     ${COMPUTERS.map(c => `<p style="margin:10px 0 4px"><span class="chip ${c}"></span> ${esc(cname(c))}</p>
       <table><tr><th>Display</th><th>Layout</th><th>x1</th><th>y1</th><th>x2</th><th>y2</th></tr>
       ${fw[c].map(r => `<tr><td>${esc(r.name)}</td><td>${r.pts}</td><td>${r.x1}</td><td>${r.y1}</td><td>${r.x2}</td><td>${r.y2}</td></tr>`).join('')}
       </table>`).join('')}
     <p class="hint" style="margin-top:8px">Each display in its computer's own layout and in that computer's absolute 0–32767 space:
-      about ${L.profiles.length * L.monitors.length * 9} bytes for all profiles.</p>
+      the firmware works this out from the layout.</p>
   </details></div>`;
 
   $('#side').innerHTML = s;
@@ -738,6 +452,7 @@ function renderAll() {
   renderDesk();
   renderSide();
   saveLayout();
+  $$('[data-cname]').forEach(el => el.textContent = cname(el.dataset.cname));
 }
 
 /* =============================================================================
@@ -809,6 +524,7 @@ desk.on('pointerdown', event => {
 desk.on('pointermove', event => {
   const pt = svgPoint(event);
   if (ui.mode === 'test') return testMove(pt);
+  if (ui.mode === 'live') return;
   if (!ui.drag) return;
   const { m, dx, dy } = ui.drag;
   const s = snap(m, pt.x - dx, pt.y - dy);
@@ -869,10 +585,7 @@ $('#dupProfile').on('click', () => {
 $('#mode').on('click', event => {
   const b = event.target.closest('[data-mode]');
   if (!b) return;
-  ui.mode = b.dataset.mode;
-  ui.cursor = ui.cursorMon = null;
-  $$('#mode button').forEach(x => x.attr('aria-pressed', String(x === b)));
-  renderDesk();
+  setMode(b.dataset.mode);
 });
 
 $('#addMon').on('click', () => {
@@ -886,11 +599,10 @@ $('#addMon').on('click', () => {
     .sort((a, b) => count(a, profile()) - count(b, profile()))[0];
   if (!to) return $logs.error(`Both computers already have ${LIMITS.perComputer} displays in some profile.`);
   const id = `m${Date.now().toString(36)}`;
-  L.monitors.push({ id, name: `Display ${L.monitors.length + 1}`, model: '', diag: 24, ar: 16 / 9, x, y });
+  L.monitors.push({ id, name: `Display ${L.monitors.length + 1}`, diag: 24, ar: 16 / 9, x, y });
   for (const p of L.profiles) p.owner[id] = to;
   ui.selected = id;
-  ui.mode = 'edit';
-  $$('#mode button').forEach(x => x.attr('aria-pressed', String(x.dataset.mode === 'edit')));
+  setMode('edit');
   renderAll();
 });
 
@@ -914,10 +626,12 @@ function rerenderKeepingFocus() {
 }
 side.on('input', event => {
   const t = event.target, m = byId(ui.selected);
-  if (t.dataset.comp) L.computers[t.dataset.comp].name = t.value;
+  if (t.dataset.comp) {
+    L.computers[t.dataset.comp].name = t.value;
+    $$(`[data-cname="${t.dataset.comp}"]`).forEach(el => el.textContent = cname(t.dataset.comp));
+  }
   else if (t.id === 'profileName') { profile().name = t.value; renderTabs(); }
   else if (m && t.dataset.field === 'name') m.name = t.value;
-  else if (m && t.dataset.field === 'model') m.model = t.value;
   else if (m && t.dataset.res) {
     const p = profile(), r = (p.res = p.res || {})[m.id] = (resOf(m, p) || ptsOf(m, p)).slice();
     r[Number(t.dataset.res)] = Math.max(0, Number(t.value) || 0);
@@ -986,25 +700,82 @@ function openExport() {
   $('#exportDlg').showModal();
 }
 
-$('#startFrom').on('change', event => {
-  const choice = event.target.value;
-  event.target.value = '';
-  if (!confirm('Replace the current layout?')) return;
+function startOver(choice) {
+  if (!confirm('Replace the layout on this page? Nothing changes on the DeskHop until you save.')) return;
   if (choice === 'example') {
     L = exampleLayout();
     $logs.info('Loaded the example: two Macs and an HDMI switch');
   } else {
-    /* Once connected this reads the device's settings; until then, the firmware defaults */
-    L = fromLegacy(DEFAULT_LEGACY);
-    $logs.info('Not connected: started from the firmware’s default settings (one display per computer)');
+    L = fromLegacy(legacy);
+    $logs.info($hid.connected ? 'Started over from the DeskHop’s screen settings'
+      : 'Not connected: started from the firmware’s default settings (one display per computer)');
   }
   ui.selected = ui.cursor = ui.cursorMon = null;
   renderAll();
-});
+}
+
+function setMode(mode) {
+  ui.mode = mode;
+  ui.cursor = ui.cursorMon = null;
+  $$('#mode button').forEach(x => x.attr('aria-pressed', String(x.dataset.mode === mode)));
+  if (mode === 'live') liveStart(); else liveStop();
+  renderDesk();
+}
+
+/* =============================================================================
+ *  Live: where the DeskHop thinks the cursor is. Polls the active output and the
+ *  pointer position (0..32767 in that computer's absolute space) and draws it on the
+ *  desk, assuming that space covers all of the computer's displays (phase 1 checks it).
+ * ===========================================================================*/
+const live = { timer: null, output: null, x: null, y: null };
+
+function liveHint() {
+  if (!$hid.connected) return 'Connect the DeskHop to see where it thinks the cursor is.';
+  if (live.output === null || live.x === null) return 'Waiting for the DeskHop…';
+  return `The DeskHop says: ${cname(COMPUTERS[live.output] || 'A')}, x ${live.x}, y ${live.y} of 32767. ` +
+    'Drawn assuming that range covers all of that computer’s displays in this profile (still to be checked on macOS and Windows).';
+}
+
+function liveStart() {
+  liveStop();
+  if (!$hid.connected) return;
+  live.timer = setInterval(async () => {
+    try { for (const key of [0, 1, 2]) await $hid.send(PKT.getVal, [key]); }
+    catch (error) { liveStop(); $logs.error(error.message); }
+  }, 150);
+}
+function liveStop() { clearInterval(live.timer); live.timer = null; }
+
+/* Called by settings.js for every value the DeskHop reports */
+function liveValue(key, value) {
+  if (key === 0) live.output = value;
+  else if (key === 1) live.x = value;
+  else if (key === 2) live.y = value;
+  else return;
+  if (ui.mode === 'live' && key === 2) placeLiveCursor();
+}
+
+/* Inverse of landing(): absolute units on a computer -> its display -> desk centimetres */
+function placeLiveCursor() {
+  const c = COMPUTERS[live.output];
+  ui.cursor = ui.cursorMon = null;
+  if (c && live.x !== null && live.y !== null) {
+    const p = profile(), pos = pointsLayout(c, p, analyze(p)), qs = Object.entries(pos);
+    if (qs.length) {
+      const vals = qs.map(([, q]) => q);
+      const x0 = Math.min(...vals.map(q => q.x)), y0 = Math.min(...vals.map(q => q.y));
+      const w = Math.max(...vals.map(q => q.x + q.w)) - x0, h = Math.max(...vals.map(q => q.y + q.h)) - y0;
+      const px = x0 + live.x / 32767 * w, py = y0 + live.y / 32767 * h;
+      const hit = qs.find(([, q]) => px >= q.x && px <= q.x + q.w && py >= q.y && py <= q.y + q.h);
+      if (hit) {
+        const [id, q] = hit, r = rect(byId(id));
+        ui.cursorMon = id;
+        ui.cursor = { x: r.x + (px - q.x) / q.w * r.w, y: r.y + (py - q.y) / q.h * r.h };
+      }
+    }
+  }
+  renderDesk();
+}
 
 window.addEventListener('resize', () => renderDesk());
 renderAll();
-$logs.info('Prototype loaded. Changes are kept in this browser only.');
-</script>
-</body>
-</html>

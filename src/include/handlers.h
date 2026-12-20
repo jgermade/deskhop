@@ -58,6 +58,7 @@ void handle_save_config_msg(uart_packet_t *, device_t *);
 void handle_read_layout_msg(uart_packet_t *, device_t *);
 void handle_write_layout_msg(uart_packet_t *, device_t *);
 void handle_commit_layout_msg(uart_packet_t *, device_t *);
+void handle_layout_result_msg(uart_packet_t *, device_t *);
 void handle_screensaver_msg(uart_packet_t *, device_t *);
 void handle_set_report_msg(uart_packet_t *, device_t *);
 void handle_switch_lock_msg(uart_packet_t *, device_t *);

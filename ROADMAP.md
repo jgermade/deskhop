@@ -10,7 +10,7 @@ Decisiones y contexto en [`RECORD.md`](RECORD.md).
 
 ## Fase 0 · Prototipo del editor ✅
 
-- [x] Editor visual autónomo en `webconfig/prototype/layout-editor.html` (sin conexión a la Pico).
+- [x] Editor visual autónomo (ya integrado en la página de configuración, fase 4).
 - [x] Mesa física en cm, monitores arrastrables con ajuste a bordes.
 - [x] Perfiles: a qué ordenador pertenece cada monitor y su resolución, por perfil.
 - [x] Cruces entre ordenadores calculados (izquierda/derecha y arriba/abajo).
@@ -54,15 +54,17 @@ El resultado decide la estrategia de cruce por SO en la fase 3.
 - [ ] Sustituir la calibración de bordes (`Right Shift + F12 + Y`) por la geometría, o mantenerla como ajuste fino.
 - [ ] Respetar `switch_lock`, modo juego, `jump_threshold` y botones pulsados al cruzar.
 
-## Fase 4 · Interfaz web
+## Fase 4 · Interfaz web ✅
 
-- [ ] Llevar el editor y `mini.js` a `webconfig/templates/` y generarlos con `render.py`.
-- [ ] `$hid` real: conectar, leer y guardar la disposición; leer la configuración actual al abrir.
-- [ ] Reorganizar el resto de ajustes en secciones (Ratón, Teclado, Salidas, LED, Salvapantallas) con explicaciones.
-- [ ] `render.py`: minificar antes de comprimir y usar `DecompressionStream('deflate-raw')` en lugar de `tiny-inflate` (~4,3 KB menos).
-- [ ] Mantener la página por debajo de 64 KB comprimida (hoy 14,4 KB).
-- [ ] Prueba en vivo con el dispositivo: mostrar dónde cree el DeskHop que está el cursor.
-- [ ] Aviso para revisar las resoluciones si se cambia el escalado en el SO.
+- [x] Editor y `mini.js` en `webconfig/templates/` (`mini.js`, `hid.js`, `layout.js`, `settings.js`), generados con `render.py`. El prototipo se ha retirado.
+- [x] `$hid` real: conectar, leer ajustes y disposición, escribirla en las dos placas, confirmarla (con el resultado de las dos) y guardar.
+- [x] Resto de ajustes en secciones (Ratón, Teclado, Salvapantallas, Dispositivo) con explicaciones; los avanzados (bordes) ocultos.
+- [x] `render.py`: minifica (`rjsmin`, `rcssmin`) y usa `DecompressionStream('deflate-raw')` en lugar de `tiny-inflate`.
+- [x] Tamaño: `config.htm` 27,6 KB. El límite real es el hueco del disco FAT de 64 KB: **44 KB** (comprobado en `render.py`).
+- [x] Modo "Live": dónde cree el DeskHop que está el cursor (supone lo que verifica la fase 1).
+- [x] Aviso para revisar las resoluciones si se cambia el escalado en el SO.
+- [x] Prueba en el navegador contra dos placas simuladas que validan con el código C del firmware: `make -C webconfig test`.
+- [ ] Probar con el dispositivo real (Chrome + WebHID).
 
 ## Fase 5 · Documentación
 

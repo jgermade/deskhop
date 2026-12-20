@@ -104,3 +104,33 @@ La fase 1 necesita los ordenadores y monitores reales: sigue pendiente y no bloq
 
 Fase 1 en hardware si ya está hecha la prueba; si no, empezar la fase 3 por el seguimiento del cursor en coordenadas de la mesa (independiente del SO), o la fase 4 por el `$hid` real (lectura/escritura de `layout_t`).
 
+## 2026-12-20 · Sesión 2 (cont.): la página de configuración (fase 4)
+
+Se hizo la fase 4 antes que la 3, a petición del usuario: la web ya lee y guarda la disposición.
+
+### Página
+
+- Una sola página: pestañas **Displays** (el editor), **Mouse**, **Keyboard**, **Screensaver**, **Device**. Botones Connect / Save to DeskHop / More (leer de nuevo, parpadeo, exportar JSON, empezar de nuevo desde los ajustes o el ejemplo, salir, modo actualización, borrar).
+- Plantillas: `main.html`, `form.html`, `style.css` (la del prototipo; se quita Milligram), `mini.js`, `hid.js` (protocolo + `layout_t` byte a byte + CRC32 + mismas comprobaciones que `layout_validate()`), `layout.js` (editor), `settings.js` (ajustes, conectar/leer/guardar).
+- `form.py` define los ajustes por secciones, con texto de ayuda, y por salida en dos columnas (A | B con los nombres de la disposición). Desaparecen "Screen Count" y "Screen Position": los pone la disposición.
+- Se quitan del editor el campo "modelo" (el firmware no lo guarda) y los nombres pasan a 15 caracteres como máximo.
+
+### Decisiones
+
+1. **Guardar** = ajustes cambiados (a las dos placas, por proxy) + ajustes heredados derivados del perfil activo + disposición (escribir, confirmar) + `SAVE_CONFIG` en las dos. Si la página ve un problema que el firmware rechazaría (solapes, más de 4 por ordenador, atajos repetidos…), no envía nada y lo explica; si aun así el firmware rechaza, muestra su motivo.
+2. **Ajustes heredados sincronizados**: hasta la fase 3 el ratón sigue usando `screen_count`, `pos` y `os`. Al guardar se ponen desde el perfil activo: SO de cada ordenador, número de monitores (1–4) y lado según el cruce izquierda/derecha (si solo hay cruces arriba/abajo, `pos` no se toca).
+3. **Resultado de la otra placa**: nuevo `LAYOUT_RESULT_MSG` (29). La placa que recibe la confirmación por proxy devuelve el resultado por UART y la placa conectada lo pasa a la web. Así se sabe si a la otra placa le llegó bien (si se pierde un paquete, falla el CRC). Si no responde, la web lo avisa y se puede guardar otra vez.
+4. **Lectura**: 120 palabras en tandas de 15 peticiones, reintentando las que falten. Un firmware sin disposición no responde: la página arranca entonces desde `screen_count`/`pos`.
+5. **Tamaño**: el límite real no es 64 KB sino el hueco de datos del FAT12 que cabe en `disk.img` (64 KB, 39 sectores de cabecera): **45,5 KB**. `render.py` falla por encima de 44 KB. Hoy 27,6 KB (antes 14,4 KB con mucho menos contenido; minificar + `DecompressionStream` compensa parte).
+6. `disk/create.sh` usa `mkfs.fat` + `mcopy` (sin `sudo` ni montar). `make -C webconfig` genera la página y la imagen.
+7. **Live** consulta cada 150 ms la salida activa y `pointer_x/y`, y dibuja el cursor suponiendo que 0–32767 cubre todos los monitores de ese ordenador en el perfil activo; el propio texto avisa de que está por verificar.
+
+### Pruebas
+
+- `make -C webconfig test`: Chromium con un `navigator.hid` simulado de dos placas; las confirmaciones las valida `test/layout_tool` (el `layout.c` del firmware). Cubre leer, cargar el ejemplo, cambiar un ajuste, guardar en las dos, ajustes heredados, releer (los bytes coinciden), Live, rechazo en la página, rechazo del firmware con motivo y firmware antiguo. Pasa con `config.htm` y con `config-unpacked.htm`.
+- **No probado con el DeskHop real.**
+
+### Siguiente sesión
+
+Probar la página con el DeskHop (Chrome). Después, la fase 1 en hardware y la fase 3 (el ratón usando la disposición).
+

@@ -1,62 +1,36 @@
-{# templates/form.html #}
+{# One settings section. Inputs carry data-key / data-type / data-scale: settings.js reads and writes them. #}
+{% macro control(i) -%}
+{% set attrs %}class="api" data-key="{{ i.key }}" data-type="{{ i.type }}"{% if i.scale != 1 %} data-scale="{{ i.scale }}"{% endif %}{% if i.output %} aria-label="{{ i.output }}"{% endif %}{% endset %}
+{% if i.elem == "checkbox" -%}
+<input type="checkbox" {{ attrs }}>
+{%- elif i.elem == "range" -%}
+<span class="range"><input type="range" min="{{ i['values'].min }}" max="{{ i['values'].max }}" {{ attrs }}><output></output></span>
+{%- elif i.elem == "select" -%}
+<select {{ attrs }}><option value="" disabled selected></option>{% for k, v in i['values'].items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+{%- elif i.elem == "fw_version" -%}
+<input type="text" {{ attrs }} data-fw-ver readonly>
+{%- elif i.elem == "hex_info" -%}
+<input type="text" {{ attrs }} data-hex readonly>
+{%- else -%}
+<input type="number" {{ attrs }}{% if i.readonly %} readonly{% endif %}>
+{%- endif %}
+{%- endmacro %}
 
-{% set key = item.key %}
-
-{% macro input(item, type='text', class='api', name='name') %}
-<input class="{{ class }}" type="{{ type }}" name="{{ name }}{{ key }}" data-type="{{ item.type }}" data-key="{{ key }}"{% if item.scale != 1 %} data-scale="{{ item.scale }}"{% endif %}
-  onchange="valueChangedHandler(this)"
-{% endmacro %}
-
-{% macro label(item, class='label-inline', add='') %}
-<label class="{{class}}"> {{ item.name }}{{ add }}</label>
-{% endmacro %}
-
-{% block form_render %}
-  {% if item.get("elem") == "hex_info" %}
-    {{ label(item, add=':') }}
-    {{ input(item, class='content api') }} data-hex readonly />
-
-  {% elif item.get("elem") == "fw_version" %}
-    {{ label(item, class='') }}
-    {{ input(item) }} data-fw-ver readonly />
-
-  {% elif item.get("elem") == "label" %}
-    {{ label(item, class='') }}
-
-  {% elif item.get("elem") == "range" %}
-  <div class="clearfix">
-    <form>
-      {{ label(item, add='=') }}
-
-      {{ input(item, class='input-inline', type='number', name='aInput') }}
-        readonly oninput="this.form.aRange{{ key }}.value=this.value" />
-
-      {{ input(item, class='range api', type='range', name='aRange') }}
-        min="{{ item['values'].min }}" max="{{ item['values'].max }}" oninput="this.form.aInput{{key}}.value=this.value" />
-    </form>
-
-  </div>
-
-  {% elif item.get("elem") == "checkbox" %}
-  <div class="clearfix">
-    {{ label(item) }}
-    {{ input(item, type="checkbox") }}  />
-
-  </div>
-
-  {% elif item["values"] %}
-    {{ label(item, class='') }}
-    <select class="api" data-type="{{ item.type }}" data-key="{{ key }}" required>
-    <option disabled selected value></option>
-
-    {% for k, v in item["values"].items() %}
-    <option value="{{ k }}">{{ v }}</option>
+<section class="card settings" id="sec-{{ s.id }}" hidden>
+  <h2>{{ s.title }}</h2>
+  {% if s.intro %}<p class="hint">{{ s.intro }}</p>{% endif %}
+  <table class="form">
+    {% if s.fields | selectattr("per_output") | list %}
+    <tr><th></th><th><span class="chip A"></span> <span data-cname="A">Computer A</span></th><th><span class="chip B"></span> <span data-cname="B">Computer B</span></th></tr>
+    {% endif %}
+    {% for f in s.fields %}
+    <tr{% if f.advanced %} class="advanced"{% endif %}>
+      <th>{{ f.name }}{% if f.help %}<small>{{ f.help }}</small>{% endif %}</th>
+      {% for i in f.inputs %}<td{% if not f.per_output %} colspan="2"{% endif %}>{{ control(i) }}</td>{% endfor %}
+    </tr>
     {% endfor %}
-    </select><br />
-
-  {% else %}
-      {{ label(item, class='') }}
-      {{ input(item) }}  />
-
+  </table>
+  {% if s.fields | selectattr("advanced") | list %}
+  <label class="hint"><input type="checkbox" class="show-advanced"> Show advanced settings</label>
   {% endif %}
-{% endblock %}
+</section>

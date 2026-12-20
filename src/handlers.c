@@ -366,13 +366,27 @@ void handle_commit_layout_msg(uart_packet_t *packet, device_t *state) {
     if (result.code == LAYOUT_OK)
         memcpy(&state->layout, &state->layout_staging, sizeof(layout_t));
 
-    if (!state->config_mode_active)
-        return;
+    uint8_t outcome[2] = {result.code, result.detail};
 
-    uart_packet_t response = {.type = COMMIT_LAYOUT_MSG, .data = {[0] = result.code, [1] = result.detail}};
+    /* Proxied from the other board: tell it how it went, so it can tell the web page */
+    if (!state->config_mode_active) {
+        queue_packet(outcome, LAYOUT_RESULT_MSG, sizeof(outcome));
+        return;
+    }
+
+    uart_packet_t response = {.type = COMMIT_LAYOUT_MSG, .data = {[0] = outcome[0], [1] = outcome[1]}};
     queue_cfg_packet(&response, state);
 
     reset_config_timer(state);
+}
+
+/* The other board's commit result, passed on to the web page */
+void handle_layout_result_msg(uart_packet_t *packet, device_t *state) {
+    if (!state->config_mode_active)
+        return;
+
+    uart_packet_t response = {.type = LAYOUT_RESULT_MSG, .data = {[0] = packet->data[0], [1] = packet->data[1]}};
+    queue_cfg_packet(&response, state);
 }
 
 /* Process request packet and create a response */

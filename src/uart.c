@@ -84,6 +84,7 @@ const uart_handler_t uart_handler[] = {
     {.type = READ_LAYOUT_MSG, .handler = handle_read_layout_msg},
     {.type = WRITE_LAYOUT_MSG, .handler = handle_write_layout_msg},
     {.type = COMMIT_LAYOUT_MSG, .handler = handle_commit_layout_msg},
+    {.type = LAYOUT_RESULT_MSG, .handler = handle_layout_result_msg},
 
     /* Firmware */
     {.type = REQUEST_BYTE_MSG, .handler = handle_request_byte_msg},

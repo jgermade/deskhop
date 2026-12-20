@@ -39,6 +39,7 @@ enum packet_type_e {
     READ_LAYOUT_MSG      = 26,
     WRITE_LAYOUT_MSG     = 27,
     COMMIT_LAYOUT_MSG    = 28,
+    LAYOUT_RESULT_MSG    = 29,
 };
 
 typedef enum {
