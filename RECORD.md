@@ -71,3 +71,36 @@ Dos Macs. En el Mac 1 no hay permisos de administrador.
 ### Siguiente sesión
 
 Nueva rama. Empezar por la fase 1 (verificar en hardware) y el diseño del formato de configuración de la fase 2.
+
+## 2026-12-20 · Sesión 2: formato de la disposición en el firmware (fase 2)
+
+Rama `claude/elegant-albattani-4tch3r`.
+
+La fase 1 necesita los ordenadores y monitores reales: sigue pendiente y no bloquea el formato, que es igual para cualquier estrategia de cruce.
+
+### Decisiones
+
+1. **La disposición va aparte de `config_t`.** `config_t` ocupa una página de flash (256 bytes) y no cabe una disposición con nombres. `layout_t` (480 bytes) va en las páginas 1–2 del mismo sector de 4 KB; `save_config()` escribe las tres páginas (la primera borra el sector).
+2. **No se sube `CURRENT_CONFIG_VERSION`.** Hoy un cambio de versión devuelve todo a los valores por defecto. Con su propio magic/versión/CRC, una disposición ausente o inválida se deriva de `screen_count`/`pos` al arrancar y el resto de ajustes se conserva. Al hacer "wipe config" pasa lo mismo.
+3. **Formato** (`src/include/layout.h`, tamaños y desplazamientos fijados con `_Static_assert` para que la web los copie):
+   - Cabecera 12 bytes (`magic` "LAYO", `version` 1, número de monitores y perfiles, perfil activo).
+   - 8 × `display_t` (x, y en mm con signo, y hacia abajo; ancho y alto en mm).
+   - 4 × `profile_t` de 60 bytes: resolución por monitor, dueño (`0` A, `1` B, `0xFF` apagado), principal por salida (`0xFF` si no tiene monitores), atajo 1–4 o 0, nombre.
+   - Nombres de monitores y ordenadores: 16 bytes UTF-8, máximo 15 (el último siempre NUL). El editor tendrá que recortarlos.
+   - CRC32 (el mismo que `config_t`: zlib/IEEE) de todo menos el propio campo.
+4. **Validación en el firmware** (`layout_validate()`): cabecera, CRC, recuentos, tamaños 50–3000 mm, coordenadas dentro de ±10 m, **sin solapes** (tocarse sí), dueños válidos, ≤ 4 por salida, resolución 200–16384 en los monitores encendidos, principal propio de su salida, atajos sin repetir, nombres terminados. Devuelve código + índice para que la web diga qué falla.
+5. **Se permite** que un ordenador se quede sin monitores en un perfil (un switch se los lleva) y monitores apagados en un perfil.
+6. **Protocolo por palabras de 4 bytes**: `data[0]` = índice de palabra (120 palabras), `data[1..4]` = datos. Cabe también en un paquete con proxy (7 bytes útiles), así que la web llega a la otra placa como con el resto de ajustes y no hace falta un mensaje de sincronización propio. Escribir va a `layout_staging`; `COMMIT` valida y aplica (si falta un paquete, falla el CRC); `SAVE_CONFIG` graba. Las respuestas solo se envían si la placa está en modo configuración (una petición que llega por proxy no tiene a quién responder).
+7. Migración desde lo heredado: monitores de 24" 16:9 (531 × 299 mm) a 1920 × 1080, A a la derecha y B a la izquierda (si ambos dicen el mismo lado, se usan esos valores por defecto), el primero de cada fila es el principal, perfil "Default" con el atajo 1.
+8. `layout.c` no depende del SDK de la Pico: `test/` lo compila en el ordenador con ASan/UBSan (`make -C test`).
+
+### Sin hacer todavía
+
+- El ratón aún no usa la disposición (fase 3): `screen_count`, `pos` y la calibración de bordes siguen mandando.
+- Guardar el perfil activo al cambiarlo con un atajo escribiría flash en cada cambio; decidir en la fase 3 si se guarda o se arranca siempre en el último guardado desde la web.
+- La web aún no lee ni escribe la disposición (fase 4).
+
+### Siguiente sesión
+
+Fase 1 en hardware si ya está hecha la prueba; si no, empezar la fase 3 por el seguimiento del cursor en coordenadas de la mesa (independiente del SO), o la fase 4 por el `$hid` real (lectura/escritura de `layout_t`).
+

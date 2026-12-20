@@ -71,6 +71,13 @@ void write_flash_page(uint32_t target_addr, uint8_t *buffer) {
     restore_interrupts(ints);
 }
 
+/* The layout lives in the pages right after config_t, in the same sector */
+#define ADDR_LAYOUT ((const layout_t *)((const uint8_t *)ADDR_CONFIG + FLASH_PAGE_SIZE))
+#define LAYOUT_PAGES ((sizeof(layout_t) + FLASH_PAGE_SIZE - 1) / FLASH_PAGE_SIZE)
+
+_Static_assert(sizeof(config_t) <= FLASH_PAGE_SIZE, "config_t must fit in one flash page");
+_Static_assert((1 + LAYOUT_PAGES) * FLASH_PAGE_SIZE <= FLASH_SECTOR_SIZE, "config + layout must fit in the config sector");
+
 void load_config(device_t *state) {
     const config_t *config   = ADDR_CONFIG;
     config_t *running_config = &state->config;
@@ -93,6 +100,9 @@ void load_config(device_t *state) {
     /* On any condition failing, we fall back to default config */
     if (magic_header_fail || checksum_fail || version_fail)
         memcpy(running_config, &default_config, sizeof(config_t));
+
+    /* Stored layout if valid, otherwise the one the legacy screen settings describe */
+    layout_load(&state->layout, ADDR_LAYOUT, running_config->output);
 }
 
 void save_config(device_t *state) {
@@ -106,8 +116,23 @@ void save_config(device_t *state) {
     memcpy(state->page_buffer, raw_config, sizeof(config_t));
     memset(state->page_buffer + sizeof(config_t), 0, FLASH_PAGE_SIZE - sizeof(config_t));
 
-    /* Write the new config to flash */
+    /* Write the new config to flash (this erases the sector) */
     write_flash_page((uint32_t)ADDR_CONFIG - XIP_BASE, state->page_buffer);
+
+    /* Then the layout, in the following pages */
+    layout_seal(&state->layout);
+
+    for (size_t page = 0; page < LAYOUT_PAGES; page++) {
+        size_t offset = page * FLASH_PAGE_SIZE;
+        size_t len    = sizeof(layout_t) - offset;
+
+        if (len > FLASH_PAGE_SIZE)
+            len = FLASH_PAGE_SIZE;
+
+        memset(state->page_buffer, 0, FLASH_PAGE_SIZE);
+        memcpy(state->page_buffer, (uint8_t *)&state->layout + offset, len);
+        write_flash_page((uint32_t)ADDR_LAYOUT - XIP_BASE + offset, state->page_buffer);
+    }
 }
 
 void reset_config_timer(device_t *state) {
@@ -195,6 +220,9 @@ bool validate_packet(uart_packet_t *packet) {
         SAVE_CONFIG_MSG,
         REBOOT_MSG,
         PROXY_PACKET_MSG,
+        READ_LAYOUT_MSG,
+        WRITE_LAYOUT_MSG,
+        COMMIT_LAYOUT_MSG,
     };
     uint8_t packet_type = packet->type;
 

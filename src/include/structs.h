@@ -14,6 +14,7 @@
 #include "flash.h"
 #include "packet.h"
 #include "screen.h"
+#include "layout.h"
 
 typedef void (*action_handler_t)();
 
@@ -114,6 +115,8 @@ typedef struct {
     int16_t mouse_buttons; // Store and update the state of mouse buttons
 
     config_t config;       // Device configuration, loaded from flash or defaults used
+    layout_t layout;       // Display layout, loaded from flash or derived from config
+    layout_t layout_staging; // Layout being received from the web page, applied on commit
     queue_t hid_queue_out; // Queue that stores outgoing hid messages
     queue_t kbd_queue;     // Queue that stores keyboard reports
     queue_t mouse_queue;   // Queue that stores mouse reports

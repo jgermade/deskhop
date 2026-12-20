@@ -323,6 +323,58 @@ void handle_api_read_all_msg(uart_packet_t *packet, device_t *state) {
     }
 }
 
+/* ================================================== *
+ * Display layout, sent in 4-byte words
+ *
+ * Packet data: [0] = word index, [1..4] = word. Fits a proxied packet too (7 bytes),
+ * so the web page reaches the other board the same way as for other settings.
+ * Writes go to a staging copy; COMMIT validates it (checksum included) and applies it.
+ * SAVE_CONFIG then stores it in flash with the rest of the config.
+ * ================================================== */
+
+#define LAYOUT_WORDS (sizeof(layout_t) / 4)
+
+void handle_read_layout_msg(uart_packet_t *packet, device_t *state) {
+    uint8_t idx = packet->data[0];
+
+    /* Only answer our own host: a request proxied from the other board has nobody to answer */
+    if (!state->config_mode_active || idx >= LAYOUT_WORDS)
+        return;
+
+    uart_packet_t response = {.type = READ_LAYOUT_MSG, .data = {[0] = idx}};
+    memcpy(&response.data[1], (uint8_t *)&state->layout + idx * 4, 4);
+    queue_cfg_packet(&response, state);
+
+    reset_config_timer(state);
+}
+
+void handle_write_layout_msg(uart_packet_t *packet, device_t *state) {
+    uint8_t idx = packet->data[0];
+
+    if (idx >= LAYOUT_WORDS)
+        return;
+
+    memcpy((uint8_t *)&state->layout_staging + idx * 4, &packet->data[1], 4);
+
+    if (state->config_mode_active)
+        reset_config_timer(state);
+}
+
+void handle_commit_layout_msg(uart_packet_t *packet, device_t *state) {
+    layout_result_t result = layout_validate(&state->layout_staging);
+
+    if (result.code == LAYOUT_OK)
+        memcpy(&state->layout, &state->layout_staging, sizeof(layout_t));
+
+    if (!state->config_mode_active)
+        return;
+
+    uart_packet_t response = {.type = COMMIT_LAYOUT_MSG, .data = {[0] = result.code, [1] = result.detail}};
+    queue_cfg_packet(&response, state);
+
+    reset_config_timer(state);
+}
+
 /* Process request packet and create a response */
 void handle_request_byte_msg(uart_packet_t *packet, device_t *state) {
     uint32_t address = packet->data32[0];

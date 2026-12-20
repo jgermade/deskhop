@@ -32,16 +32,17 @@ Con el firmware actual, en cada SO con dos o más monitores:
 
 El resultado decide la estrategia de cruce por SO en la fase 3.
 
-## Fase 2 · Formato de configuración en el firmware
+## Fase 2 · Formato de configuración en el firmware ✅
 
-- [ ] Estructuras nuevas en `config_t` (borrador):
-  - `display_t`: posición y tamaño físicos (mm, `int16`).
-  - `profile_t`: dueño de cada monitor (bitmask), resolución por monitor en unidades del SO (`uint16` × 2), monitor principal por salida, atajo.
+- [x] `layout_t` en `src/include/layout.h` (480 bytes, sin relleno, little endian):
+  - `display_t`: posición y tamaño físicos (mm, `int16`/`uint16`) y nombre.
+  - `profile_t`: dueño de cada monitor (A, B o apagado), resolución por monitor en unidades del SO, monitor principal por salida, atajo y nombre.
   - Límites: 4 monitores por ordenador, 8 en total, 4 perfiles; perfil activo.
-- [ ] Subir `CURRENT_CONFIG_VERSION` y **migrar** `screen_count` / `pos` / `os` a una disposición equivalente (la misma conversión que `fromLegacy()` del prototipo).
-- [ ] Comprobar que cabe en la página de flash de la configuración y que el checksum lo cubre.
-- [ ] Protocolo: el mensaje clave/valor actual (8 bytes) no basta; añadir lectura/escritura por bloques de la disposición (p. ej. `READ_LAYOUT_CHUNK` / `WRITE_LAYOUT_CHUNK`) con validación en el firmware.
-- [ ] Sincronizar la disposición con la otra placa por UART (como `SYNC_BORDERS_MSG`).
+- [x] Guardada en las páginas 1–2 del sector de configuración, con su propio magic, versión y CRC32. **Sin subir `CURRENT_CONFIG_VERSION`**: si falta o no es válida se deriva de `screen_count` / `pos` (`layout_from_legacy()`, la misma conversión que `fromLegacy()`), así que nadie pierde sus ajustes.
+- [x] Cabe en el sector (comprobado con `_Static_assert`) y el checksum la cubre.
+- [x] Protocolo por palabras de 4 bytes: `READ_LAYOUT_MSG` (26), `WRITE_LAYOUT_MSG` (27) a una copia temporal y `COMMIT_LAYOUT_MSG` (28), que valida y responde con código de error e índice. `SAVE_CONFIG_MSG` la graba.
+- [x] La otra placa la recibe por el mismo proxy que el resto de ajustes (sin mensaje de sincronización aparte).
+- [x] Pruebas en el ordenador: `make -C test`.
 
 ## Fase 3 · Lógica del ratón
 
