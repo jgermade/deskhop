@@ -34,7 +34,8 @@ Preguntas, en cada SO con dos o más monitores:
 - [x] macOS: ¿el espacio 0–32767 cubre el rectángulo que engloba todos los monitores, en puntos? → No: cubre solo un monitor, en puntos.
 - [x] macOS: con el cursor ya en otro monitor, ¿el absoluto pasa a referirse a ese monitor o devuelve el cursor al principal? → Pasa a referirse a ese monitor.
 - [x] macOS: cruce hecho por el propio DeskHop, con movimiento relativo y después absoluto. → Funciona (Mac 2, con el modo juego).
-- [ ] macOS: repetir las mediciones en el Mac 1 y probar allí `Screen Count = 2` (Samsung ↔ MacBook, cruce horizontal que el firmware actual ya contempla).
+- [x] macOS: probar `Screen Count = 2` en el Mac 1 (Samsung ↔ MacBook, cruce horizontal que el firmware actual ya contempla). → Funciona.
+- [ ] macOS: repetir las mediciones en el Mac 1 (opcional: el uso ya apunta al mismo comportamiento).
 - [ ] macOS: ¿se puede cambiar el monitor principal sin permisos de administrador y lo recuerda por combinación de monitores?
 - [ ] **Windows**: confirmar que el absoluto solo llega al principal (KB5003637) y si el arreglo de Windows usa píxeles físicos.
 - [ ] **Linux** (X11 y Wayland): confirmar que el absoluto cubre todo el escritorio y en qué unidades (lógicas con escala).

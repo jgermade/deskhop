@@ -204,3 +204,18 @@ Con `STACKED_OUTPUT` = A y los lados corregidos, 40 s de uso:
 - 9 entradas desde el Mac 1, todas por el DELL. Pasan un instante por el centro del borde superior antes de colocarse.
 - Error máximo de 0,04 puntos en 68 posiciones. Ningún fallo con la espera de 5 ms.
 - Sin medir: arrastrar ventanas al cruzar y uso prolongado.
+
+### Mac 1: Samsung ↔ MacBook con el firmware existente
+
+- Salida B con *Screen Count* = 2 y *Operating System* = MacOS (antes 1 y Linux). El cruce horizontal que ya traía el firmware funciona: el usuario se mueve entre los cuatro monitores sin modo juego. Comprobado en uso, sin grabación en el Mac 1.
+
+### Estado instalado (21-12-2026)
+
+| Salida | Ordenador | Screen Position | Operating System | Screen Count |
+|---|---|---|---|---|
+| A | Mac 2 (DELL + Arzopa, teclado) | Left | MacOS | 1 (el cruce vertical va por `DH_STACKED_MONITORS`) |
+| B | Mac 1 (Samsung + MacBook, ratón) | Right | MacOS | 2 |
+
+- *Gaming Mode Default ON* desactivado; velocidades 16 / 28 en las dos.
+- Firmware compilado en local con `DH_STACKED_MONITORS=ON`. La placa del teclado lleva la primera compilación (`STACKED_OUTPUT` = B) y la del ratón la corregida. Con el ratón en la placa del Mac 1 no importa; si se cambia de placa, hay que actualizar también la del teclado.
+- Un `.uf2` de Actions o de las releases no incluye el cruce vertical.
