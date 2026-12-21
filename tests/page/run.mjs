@@ -7,6 +7,8 @@ import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = process.argv[2], SHOTS = process.env.SHOTS;
+const cmake = fs.readFileSync(path.resolve(HERE, '../../CMakeLists.txt'), 'utf8');
+const VERSION = 'v' + ['MAJOR', 'MINOR', 'PATCH'].map(p => cmake.match(new RegExp(`^set\\(VERSION_${p} (\\d+)\\)`, 'm'))[1]).join('.');
 const page = pathToFileURL(path.resolve(HERE, '../../webconfig/config.htm')).href;
 const CHROME = process.env.CHROME ||
     (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
@@ -84,7 +86,7 @@ try {
          `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
          'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
      'cabecera conectada: ' + await ev(`document.title`));
-  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.83.1',
+  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === VERSION,
      'version: ' + await ev(`document.querySelector('[data-fw-ver]').value`));
   await shot('1-inicio');
   ck(await ev(`tabs.map(t=>t.textContent).join()+'|'+(el('panelOutputs').offsetHeight>0)+'|'+el('panelLayouts').offsetHeight`) === 'Outputs,Layouts,Remaps,Device|true|0', 'empieza en Outputs');
@@ -467,7 +469,7 @@ try {
   ck(!(await open()) && await ev(`displays[0].name+'|'+__set[0][12]+'|'+__refused`) === 'Sin guardar|30|0',
      'y no se pierde lo que habia sin guardar');
   await ev(`__vals[78]=8202;readHandler()`);
-  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.83.1'), 'avisa si la version es otra');
+  ck((await shown()).startsWith(`This board has v0.81.2 and this page is for ${VERSION}`), 'avisa si la version es otra');
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('12-version', r);
