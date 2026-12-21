@@ -8,7 +8,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const packetType = {
   keyboardReportMsg: 1, mouseReportMsg: 2, outputSelectMsg: 3, firmwareUpgradeMsg: 4, switchLockMsg: 7,
   syncBordersMsg: 8, flashLedMsg: 9, wipeConfigMsg: 10, readConfigMsg: 16, writeConfigMsg: 17, saveConfigMsg: 18,
-  rebootMsg: 19, getValMsg: 20, setValMsg: 21, getValAllMsg: 22, proxyPacketMsg: 23
+  rebootMsg: 19, getValMsg: 20, setValMsg: 21, getValAllMsg: 22, proxyPacketMsg: 23, accessMsg: 32
 };
 
 function calcChecksum(report) {
@@ -22,6 +22,8 @@ function calcChecksum(report) {
 async function sendReport(type, payload = [], sendBoth = false) {
   if (!device || !device.opened)
     return;
+
+  lastSentAt = Date.now();
 
   /* First send this one, if the first one gets e.g. rebooted */
   if (sendBoth) {
@@ -84,7 +86,7 @@ function packValue(element, key, dataType, buffer) {
 if (!('hid' in navigator)) el('warning').hidden = false;
 
 el('connectButton').addEventListener('click', () => connectHandler());
-el('exitButton').addEventListener('click', () => rebootHandler());
+el('exitButton').addEventListener('click', () => inConfigMode() ? rebootHandler() : disconnect());
 document.querySelectorAll('[data-save-settings]').forEach(button => button.addEventListener('click', () => saveHandler(button.dataset.saveSettings)));
 document.querySelectorAll('[data-handler]').forEach(button => button.addEventListener('click', () => window[button.dataset.handler]()));
 
@@ -119,7 +121,7 @@ const outName = o => `Output ${outputNames[o]}`;
 const thisOutput = () => deviceValues[86] || 0;
 
 function showDevice() {
-  const isConnected = !!(device && device.opened), here = thisOutput();
+  const isConnected = !!(device && device.opened && isAllowed), here = thisOutput();
 
   outputNames = ['A', 'B'];
   if (isConnected) {
@@ -139,6 +141,11 @@ function showDevice() {
   el('connection').textContent = isConnected ? 'Connected' : 'Not connected';
   el('connectButton').hidden = isConnected;
   el('exitButton').hidden = !isConnected;
+  el('exitButton').textContent = inConfigMode() ? 'Exit config mode' : 'Disconnect';
+
+  const version = deviceValues[78];
+  showNotice(isConnected && version && version !== PAGE_VERSION
+    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. The page on the DESKHOPPER drive always matches the board.` : '');
 }
 
 /* Explain the consequences and call 'action' if the user agrees */
@@ -157,26 +164,92 @@ async function connectHandler() {
     return;
 
   const devices = await navigator.hid.requestDevice({
-    filters: [{ vendorId: 0x2e8a, productId: 0x107c, usagePage: 0xff00, usage: 0x10 }]
+    filters: [[0x2e8a, CONFIG_MODE_ID], [0x1209, 0xc000]].map(([vendorId, productId]) => ({ vendorId, productId, usagePage: 0xff00, usage: 0x10 }))
   });
   if (!devices.length)
-    return;
+    return showNotice('Was the list empty? Firmware older than v0.82.0 can only be configured in config mode: press Left Ctrl + Right Shift + C + O and connect again.');
 
-  device = devices[0];
+  showNotice('');
+  device = devices.find(d => d.collections.some(c => c.usagePage === 0xff00)) || devices[0];
   await device.open();
   device.addEventListener('inputreport', handleInputReport);
-  await readHandler();
+
+  isAllowed = inConfigMode();
+  if (isAllowed || await askAccess('Allow this page to configure DeskHopper?'))
+    await readHandler();
+}
+
+/* Unless it's in config mode, the board only talks to us after somebody holds both Shift keys. It
+   forgets about it when we leave, or after 5 minutes without hearing from us. See src/access.c */
+const CONFIG_MODE_ID = 0x107c;
+let isAllowed = false, lastSentAt = 0;
+const inConfigMode = () => device?.productId === CONFIG_MODE_ID;
+
+async function askAccess(title) {
+  const dialog = el('accessDialog'), isAnswered = () => isAllowed || !device?.opened;
+
+  /* It answers right away if it was allowed already */
+  await sendReport(packetType.accessMsg, [1]);
+  if (!await waitFor(isAnswered, 200)) {
+    el('accessTitle').textContent = title;
+    dialog.showModal();
+    while (dialog.open && !isAnswered()) {
+      await sendReport(packetType.accessMsg, [1]);
+      await waitFor(() => !dialog.open || isAnswered(), 10000);
+    }
+    dialog.close();
+  }
+  if (!isAllowed) await disconnect();
+  return isAllowed;
+}
+
+/* Returns true if the report was about the permission */
+function handleAccessReport(data) {
+  if (data[2] !== packetType.accessMsg) return false;
+
+  const wasAllowed = isAllowed;
+  isAllowed = data[3] === 1;
+  if (wasAllowed && !isAllowed) resumeAccess();
+  return true;
+}
+
+/* The board went back to its saved settings. What is on the page stays, to be saved again. */
+async function resumeAccess() {
+  showDevice();
+  if (!await askAccess('Are you still there?')) return;
+  document.querySelectorAll('.api').forEach(e => e.setAttribute('fetched-value', e.getAttribute('saved-value')));
+  showDevice();
+}
+
+/* Dragging displays around sends nothing, tell the board that we are still here */
+for (const type of ['pointerdown', 'keydown'])
+  addEventListener(type, () => { if (isAllowed && Date.now() - lastSentAt > 30000) sendReport(packetType.accessMsg, [1]); });
+
+async function disconnect() {
+  const old = device;
+  await sendReport(packetType.accessMsg, [0]);
+  forgetDevice();
+  await old?.close();
+}
+
+addEventListener('pagehide', () => { if (!inConfigMode()) sendReport(packetType.accessMsg, [0]); });
+
+function showNotice(text) {
+  el('notice').textContent = text;
+  el('notice').hidden = !text;
 }
 
 /* Unplugged, or out of config mode */
-navigator.hid?.addEventListener?.('disconnect', event => {
-  if (event.device !== device) return;
+navigator.hid?.addEventListener?.('disconnect', event => { if (event.device === device) forgetDevice(); });
+
+function forgetDevice() {
   device = undefined;
+  isAllowed = false;
   stopCapture();
   showDevice();
   renderLayout();
   renderRemaps();
-});
+}
 
 async function blinkHandler() {
   await sendReport(packetType.flashLedMsg, []);
@@ -195,6 +268,7 @@ function getValue(element) {
 
 function setValue(element, value) {
   element.setAttribute('fetched-value', value);
+  element.setAttribute('saved-value', value);
 
   if (element.type === 'checkbox')
     element.checked = value;
@@ -203,6 +277,14 @@ function setValue(element, value) {
     element.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+
+/* u16 version = major * 10000 + minor * 100 + patch + 100, see CMakeLists.txt */
+const PAGE_VERSION = {{ version }};
+
+function versionName(number) {
+  const version = number - 100;
+  return `v${Math.floor(version / 10000)}.${Math.floor(version / 100) % 100}.${version % 100}`;
+}
 
 function updateElement(key, event) {
   var dataOffset = 4;
@@ -231,9 +313,7 @@ function updateElement(key, event) {
       setValue(element, parseInt(value).toString(16));
 
     if (element.hasAttribute('data-fw-ver')) {
-      /* u16 version = major * 10000 + minor * 100 + patch + 100, see CMakeLists.txt */
-      const version = value - 100;
-      setValue(element, `v${Math.floor(version / 10000)}.${Math.floor(version / 100) % 100}.${version % 100}`);
+      setValue(element, versionName(value));
     }
   }
 }
@@ -256,7 +336,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleBlockReport(data) || handleCaptureReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);
@@ -315,6 +395,7 @@ async function saveHandler(statusId) {
       await valueChangedHandler(element);
   }
   await sendReport(packetType.saveConfigMsg, [], true);
+  elements.forEach(e => e.setAttribute('saved-value', e.getAttribute('fetched-value')));
   showStatus(statusId, 'Sent to both boards.');
 }
 

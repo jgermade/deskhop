@@ -7,7 +7,11 @@
 from jinja2 import Environment, FileSystemLoader
 from form import *
 import base64
+import sys
 import zlib
+
+sys.path.append('../misc')
+from release import as_number, read_version
 
 # Input and output
 TEMPLATE_PATH = "templates/"
@@ -47,6 +51,7 @@ if __name__ == "__main__":
         mouse=mouse_config(),
         keyboard=keyboard_config(),
         device=device_config(),
+        version=as_number(read_version()),
     )
 
     # Compress file and encode to base64

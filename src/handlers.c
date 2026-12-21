@@ -302,8 +302,8 @@ void handle_reboot_msg(uart_packet_t *packet, device_t *state) {
 
 /* Decapsulate and send to the other box */
 void handle_proxy_msg(uart_packet_t *packet, device_t *state) {
-    /* Block packets from being proxied if config mode isn't active. */
-    if (!state->config_mode_active)
+    /* Block packets from being proxied unless the config page is allowed to. */
+    if (!is_config_open(state))
         return;
 
     queue_packet(&packet->data[1], (enum packet_type_e)packet->data[0], PACKET_DATA_LENGTH - 1);
@@ -373,7 +373,7 @@ static void send_block_status(device_t *state, uint8_t block, uint8_t status) {
     if (in_use)
         memcpy(&packet.data[3], in_use + CONFIG_BLOCK_SIZE - sizeof(uint32_t), sizeof(uint32_t));
 
-    if (state->config_mode_active)
+    if (is_config_open(state))
         queue_cfg_packet(&packet, state);
 
     queue_packet(packet.data, BLOCK_STATUS_MSG, PACKET_DATA_LENGTH);
@@ -381,7 +381,7 @@ static void send_block_status(device_t *state, uint8_t block, uint8_t status) {
 
 /* Status of the other board, pass it to the config page if we have one */
 void handle_block_status_msg(uart_packet_t *packet, device_t *state) {
-    if (state->config_mode_active)
+    if (is_config_open(state))
         queue_cfg_packet(packet, state);
 }
 
@@ -410,7 +410,7 @@ void handle_get_block_msg(uart_packet_t *packet, device_t *state) {
         return;
     }
 
-    if (!state->config_mode_active || offset + BLOCK_CHUNK_SIZE > CONFIG_BLOCK_SIZE)
+    if (!is_config_open(state) || offset + BLOCK_CHUNK_SIZE > CONFIG_BLOCK_SIZE)
         return;
 
     uart_packet_t response = {.type = GET_BLOCK_MSG, .data = {packet->data[0]}};
@@ -443,7 +443,7 @@ void handle_save_block_msg(uart_packet_t *packet, device_t *state) {
 
 /* The config page wants the next combination of keys and buttons */
 void handle_capture_msg(uart_packet_t *packet, device_t *state) {
-    if (!state->config_mode_active)
+    if (!is_config_open(state))
         return;
 
     remap_start_capture(state, packet->data[0]);

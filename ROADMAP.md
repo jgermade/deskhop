@@ -118,6 +118,12 @@ Diseño en `RECORD.md`.
 - [ ] Botón «Check for updates» en la pestaña Device. Comprobado: `api.github.com` y `raw.githubusercontent.com` permiten leer desde la página (CORS); los adjuntos de una versión, no, así que cada release deja el firmware en GitHub Pages, que sí lo permite: `firmware/latest.json` y `firmware/deskhopper.uf2`.
   - Descargar, comprobar la suma, enviarlo por WebHID a la zona de reserva (`FW_STAGING`, 256 KB, hoy sin uso), comprobarlo otra vez y copiarlo. La otra placa se actualiza por el cable.
 
+## Configurar sin modo configuración (pedido el 21-12-2026)
+
+- [x] La conexión WebHID existe también en modo normal, y la página pide mantener los dos Shift un segundo.
+- [x] Aviso si la versión de la placa y la de la página no coinciden.
+- [ ] Probar en hardware: que macOS acepte la conexión nueva en los dos Macs.
+
 ## Fase 5 · Documentación
 
 - [ ] README: sección nueva de disposición de monitores y perfiles; quitar o actualizar "Multiple screens per output" y las limitaciones conocidas.

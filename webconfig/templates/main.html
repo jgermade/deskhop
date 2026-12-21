@@ -34,6 +34,7 @@
   </div></header>
 
   <main><div class="container">
+    <p id="notice" role="status" hidden></p>
     <div id="warning" hidden>
       <h3>Oh, no!</h3>
       Unfortunately, your browser does not support WebHID or the Permissions Policy is blocking its usage. Please try Chromium
@@ -122,6 +123,16 @@
       </div>
     </section>
   </div></main>
+
+  <dialog id="accessDialog">
+    <form method="dialog">
+      <h4 id="accessTitle"></h4>
+      <p class="keys"><kbd>Left Shift</kbd> + <kbd>Right Shift</kbd></p>
+      <p>Hold both keys for a second, on the keyboard connected to DeskHopper.</p>
+      <p class="hint">This way no program can change your settings, or see what you type, without you knowing.</p>
+      <div class="toolbar"><button class="button" value="cancel">Cancel</button></div>
+    </form>
+  </dialog>
 
   <dialog id="confirmDialog">
     <form method="dialog">

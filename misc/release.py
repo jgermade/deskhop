@@ -60,6 +60,8 @@ def read_image(uf2):
         sys.exit(f"{uf2} has version {number}, expected {as_number(read_version())}")
     if (ROOT / "disk/disk.img").read_bytes() not in image:
         sys.exit(f"{uf2} has a different config page")
+    if f"PAGE_VERSION = {number};" not in (ROOT / "webconfig/config-unpacked.htm").read_text():
+        sys.exit("The config page is for another version, run webconfig/render.py")
     return image, number, checksum
 
 

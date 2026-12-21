@@ -116,6 +116,17 @@ typedef struct {
     volatile uint32_t capture_start;
 } remap_state_t;
 
+/* Permission for the config page when we are not in config mode, see access.c */
+typedef struct {
+    volatile bool open;    // Somebody agreed
+    bool waiting;          // The page asked, waiting for the keys
+    bool held;             // They are held...
+    bool unsaved;          // The page changed something and didn't save it
+    uint32_t held_since;   // ... since then
+    uint32_t requested_at;
+    uint32_t last_used;
+} access_state_t;
+
 /*==============================================================================
  *  Device State
  *==============================================================================*/
@@ -148,6 +159,7 @@ typedef struct {
     keymap_t keymap;                      // Key remaps, used if keymap_active is set
     volatile bool keymap_active;          // True if we have a valid keymap
     remap_state_t remap;
+    access_state_t access;
 
     queue_t hid_queue_out; // Queue that stores outgoing hid messages
     queue_t kbd_queue;     // Queue that stores keyboard reports
@@ -184,7 +196,7 @@ typedef struct {
     bool relative_mouse;     // True when relative mouse mode is used
     bool gaming_mode;        // True when gaming mode is on (relative passthru + lock)
     bool config_mode_active; // True when config mode is active
-    bool has_keyboard;       // In config mode, true if this board got the hotkey
+    bool has_keyboard;       // While the config page is in use, true if the keyboard is on this board
     bool config_page_seen;   // True once the config page has sent us something
     bool digitizer_active;   // True when digitizer Win/Mac workaround is active
 

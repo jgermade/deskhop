@@ -348,3 +348,15 @@ Compilada, sin instalar.
 - Estilo oscuro a partir de la propuesta del usuario: verde `#39FF14` para la salida del teclado y cian `#00E5FF` para la del ratón; se intercambian con los cables. Un borde blanco marca dónde se cruza al otro ordenador; uno discontinuo, entre monitores del mismo.
 - La liebre está calcada de la imagen del usuario en SVG (`site/logo.svg`, `logo-light.svg` para fondos claros e `icon.svg`).
 - `style.css` deja de incluir Milligram; la página comprimida ocupa menos que antes.
+
+### 0.82.0: configurar en modo normal
+
+Compilada, sin instalar.
+
+- La interfaz WebHID (`ITF_NUM_HID_VENDOR`) está también en modo normal. Sin permiso, la placa solo atiende a `ACCESS_MSG`. Todo lo que llega del ordenador pasa por `check_access()` (`src/access.c`).
+- **Permiso:** la página lo pide y alguien mantiene los dos Shift un segundo, sin ninguna otra tecla y con ese ordenador activo. Se miran las teclas físicas, así que un programa no puede simularlas. La petición caduca a los 30 s si la página se va.
+- Se cierra al desconectar, al quitar el USB o a los 5 minutos sin uso; usar la página cuenta como uso aunque no envíe nada. Al cerrarse, las dos placas vuelven a los ajustes guardados y la página conserva lo que hubiera sin guardar.
+- Mientras está abierto, otro programa del mismo ordenador también podría usarlo. Es el mismo riesgo que en modo configuración.
+- Las respuestas a una página cerrada se descartan a los 200 ms; si no, bloquearían las teclas multimedia, que van en la misma cola.
+- El clic izquierdo solo está protegido de los remapeos en modo configuración, que queda como salida de emergencia.
+- La página lleva la versión del firmware (`PAGE_VERSION`) y avisa si la placa tiene otra. `release.py check` comprueba que coincidan.

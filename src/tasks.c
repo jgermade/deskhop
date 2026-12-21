@@ -184,13 +184,21 @@ void heartbeat_output_task(device_t *state) {
 
 /* Process other outgoing hid report messages. */
 void process_hid_queue_task(device_t *state) {
+    static uint32_t vendor_ready_at;
     hid_generic_pkt_t packet;
+
+    if (tud_hid_n_ready(ITF_NUM_HID_VENDOR))
+        vendor_ready_at = time_us_32();
 
     if (!queue_try_peek(&state->hid_queue_out, &packet))
         return;
 
-    if (!tud_hid_n_ready(packet.instance))
+    if (!tud_hid_n_ready(packet.instance)) {
+        /* Nobody reads our answers once the config page is closed. Drop them, media keys wait behind. */
+        if (packet.instance == ITF_NUM_HID_VENDOR && time_us_32() - vendor_ready_at > _MS(200))
+            queue_try_remove(&state->hid_queue_out, &packet);
         return;
+    }
 
     /* Only the keyboard interface can be in boot protocol, so discard other reports. */
     if (tud_hid_n_get_protocol(packet.instance) == HID_PROTOCOL_BOOT) {

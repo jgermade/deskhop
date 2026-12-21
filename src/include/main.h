@@ -33,6 +33,7 @@
 
 #include "dma.h"
 
+#include "access.h"
 #include "firmware.h"
 #include "flash.h"
 #include "handlers.h"

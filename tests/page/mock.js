@@ -34,7 +34,7 @@
     75: 1,
     76: 0,
     77: 0,
-    78: 8203,
+    78: 8300,
     79: 0x72a1,
     80: 1,
     81: 0,
@@ -65,8 +65,28 @@
     setTimeout(() => cb({data: new DataView(r.buffer)}), 1);
   };
   const u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  /* Outside config mode nothing works until __shifts() */
+  window.__open = false;
+  window.__asked = 0;
+  window.__refused = 0;
+  window.__vals = vals;
+  window.__shifts = () => {
+    window.__open = true;
+    emit(32, [1]);
+  };
+  window.__expire = () => {
+    window.__open = false;
+    emit(32, [0]);
+  };
   function handle(n, type, d) {
     const b = boards[n];
+    if (type === 32) {
+      if (d[0]) window.__asked++;
+      if (!d[0]) window.__open = false;
+      if (d[0] && (window.__open || dev.productId === 0x107c)) emit(32, [1]);
+      return;
+    }
+    if (dev.productId !== 0x107c && !window.__open) return void window.__refused++;
     if (type === 22) {
       vals[86] = window.__me;
       vals[85] = window.__me ? 0 : 1;
@@ -90,8 +110,13 @@
     }
     if (type === 30) window.__cap = d[0];
   }
-  const dev = {
+  const dev = window.__dev = {
     opened: false,
+    productId: 0x107c,
+    collections: [{usagePage: 0xff00, usage: 0x10}],
+    async close() {
+      this.opened = false;
+    },
     async open() {
       this.opened = true;
     },
@@ -113,7 +138,7 @@
   window.__press = (m, b, ...k) => emit(30, [m, b, ...k, ...Array(6 - k.length).fill(0)]);
   Object.defineProperty(navigator, 'hid', {
     value: {
-      requestDevice: async () => [dev],
+      requestDevice: async o => (window.__filters = o.filters, window.__none ? [] : [dev]),
       addEventListener(t, f) {
         window.__unplug = () => {
           dev.opened = false;

@@ -292,9 +292,19 @@ Your main screens need to be in the middle, and secondary screen(s) on the edges
 
 ![Multiple screens per output](img/deskhop-scr.png)
 
-### Web configuration mode
+### Web configuration
 
-Starting with fw 0.6, an improved configuration mode is introduced. To configure your device, follow these instructions:
+Since version 0.82.0 there is no need to leave normal mode:
+
+1. Open the [config page](https://jgermade.github.io/deskhopper/config/), or your own copy of `webconfig/config.htm`, with Chrome / Chromium on any of the two computers.
+
+1. Click connect and choose DeskHopper.
+
+1. Hold **Left Shift + Right Shift** for a second, on the keyboard connected to DeskHopper. Only that computer can configure it, until you disconnect or 5 minutes go by without using the page.
+
+If something goes wrong, or you prefer the page stored in the device, use the configuration mode.
+
+### Configuration mode
 
 1. Press Left Ctrl + Right Shift + C + O - your device will reboot and enter configuration mode (on the side your keyboard is plugged into). LED will keep blinking during the configuration session.
 
@@ -329,7 +339,7 @@ KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct
 
 **Q**: Why not simply create a nice online web page like Via instead of dealing with this weird USB drive thing?
 
-**A**: Loading javascript from a random online location that interacts with your input devices is a potential security risk. The configuration web page is local only and nothing is ever loaded externally.
+**A**: Now there is one, but you don't need it. Loading javascript from a random online location that interacts with your input devices is a potential security risk, so the device still carries its own page, which never loads anything from outside. Whatever page you use, nothing gets through until you hold both Shift keys or enter the configuration mode.
 
 Please note the config web page is not "weird" because of deliberate obfuscation - it's self-decompressing due to very limited storage. Entire source is 100% open and a part of this repo. You are encouraged to rebuild everything yourself.
 
@@ -344,7 +354,7 @@ Do this test by first plugging the keyboard on one side and then on the other. I
 Some features are missing on purpose, despite the fact it would make the device easier to use or simpler to configure. Here is a quick breakdown of these decisions:
 
 - There is no copy-paste or _any_ information sharing between systems. This prevents information leakage.
-- No webhid device management without explicit user consent. No inbound connectivity from the output computers, with the only exception of standard keyboard LED on/off messages and hard limited to 1 byte of data.
+- No webhid device management without explicit user consent, given with the keyboard connected to the device: either the configuration mode, or holding both Shift keys when the config page asks. While it lasts, any program on that computer could use it too, so disconnect when you are done. No other inbound connectivity from the output computers, with the only exception of standard keyboard LED on/off messages and hard limited to 1 byte of data.
 - No FW upgrade triggering from the outputs. Only explicit and deliberate user action through a special keyboard shortcut may do that.
 - No plugged-in keyboard/mouse custom endpoints are exposed or information forwarded towards these devices. Their potential vulnerabilities are effectively firewalled from the computer.
 - No input history is allowed to be retained.

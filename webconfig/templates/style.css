@@ -89,11 +89,15 @@ h4.wide { margin-top: .3rem; padding-top: 1.1rem; border-top: 1px solid var(--li
 .hint { color: var(--muted); }
 .error { margin-top: .7rem; }
 .error, .save-bar .error { color: var(--error); }
-#warning { margin: 1.2rem 0; padding: 1rem 1.3rem; border: 1px solid var(--error); border-radius: 10px; }
+#warning, #notice { margin: 1.2rem 0 .5rem; padding: 1rem 1.3rem; border: 1px solid var(--error); border-radius: 10px; }
+#notice { border-color: var(--cyan); }
 dialog { max-width: 34rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgba(4, 7, 18, .7); }
 dialog ul { margin: .8rem 0 1.3rem; padding-left: 1.2rem; }
 dialog li { margin-top: .4rem; }
+dialog p { margin-top: .8rem; }
+.keys { font-size: 1.25rem; }
+kbd { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--raised); font: inherit; }
 
 /* Display layout editor */
 .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 2rem; }

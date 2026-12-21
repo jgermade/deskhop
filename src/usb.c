@@ -89,23 +89,15 @@ void tud_hid_set_report_cb(uint8_t instance,
 
     /* We received a report on the config report ID */
     if (instance == ITF_NUM_HID_VENDOR && report_id == REPORT_ID_VENDOR) {
-        /* Security - only if config mode is enabled are we allowed to do anything. While the report_id
-           isn't even advertised when not in config mode, security must always be explicit and never assume */
-        if (!global_state.config_mode_active)
-            return;
-
         /* We insist on a fixed size packet. No overflows. */
         if (bufsize != RAW_PACKET_LENGTH)
             return;
 
         uart_packet_t *packet = (uart_packet_t *) (buffer + START_LENGTH);
 
-        /* Only a certain packet types are accepted */
-        if (!validate_packet(packet))
-            return;
-
-        global_state.config_page_seen = true;
-        process_packet(packet, &global_state);
+        /* Security - nothing is processed unless it was allowed from the keyboard, see access.c */
+        if (check_access(&global_state, packet))
+            process_packet(packet, &global_state);
     }
 
     /* LED reports use REPORT_ID_KEYBOARD, or 0 in boot protocol (no report ID byte). */
@@ -143,6 +135,7 @@ void tud_mount_cb(void) {
 
 /* Invoked when device is unmounted */
 void tud_umount_cb(void) {
+    close_access(&global_state);
     global_state.tud_connected = false;
 }
 

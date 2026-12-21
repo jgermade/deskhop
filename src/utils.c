@@ -253,7 +253,7 @@ void fetch_packet(device_t *state) {
 
 /* Validating any input is mandatory. Only packets of these type are allowed
    to be sent to the device over configuration endpoint. */
-bool validate_packet(uart_packet_t *packet) {
+bool validate_packet(const uart_packet_t *packet) {
     const enum packet_type_e ALLOWED_PACKETS[] = {
         FLASH_LED_MSG,
         GET_VAL_MSG,

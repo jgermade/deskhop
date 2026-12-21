@@ -42,6 +42,7 @@ enum packet_type_e {
     BLOCK_STATUS_MSG     = 29,
     CAPTURE_MSG          = 30,
     CONFIG_MODE_MSG      = 31,
+    ACCESS_MSG           = 32, // Config page: 1 = asks for permission, 0 = leaves. We answer the same way
 };
 
 typedef enum {

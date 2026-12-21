@@ -142,7 +142,7 @@ function checkRemaps() {
     if (HOTKEYS.some(([mods, key]) => (r.from.mods & mods) === mods && r.from.keys.includes(key)))
       warnings.push(`${name} is a DeskHopper hotkey, so it won't be remapped.`);
     if (r.from.buttons === 1 && !r.from.mods && !r.from.keys.length && !(r.to.buttons & 1))
-      warnings.push('You won\'t be able to left click. To undo it, enter the configuration again: it always works there.');
+      warnings.push('You won\'t be able to left click. To undo it, press Left Ctrl + Right Shift + C + O: it always works in config mode.');
   });
   return { errors, warnings };
 }

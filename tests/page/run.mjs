@@ -84,7 +84,7 @@ try {
          `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
          'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
      'cabecera conectada: ' + await ev(`document.title`));
-  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.81.3',
+  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.82.0',
      'version: ' + await ev(`document.querySelector('[data-fw-ver]').value`));
   await shot('1-inicio');
   const vis = async () => await ev(
@@ -383,6 +383,57 @@ try {
   ck(await ev(`el('connection').textContent+'|'+el('connectButton').hidden+'|'+document.title`) ===
          'Not connected|false|DeskHopper Config',
      'al desconectarse lo indica');
+
+  // sin modo configuracion: hay que dar permiso con el teclado
+  const open = () => ev(`el('accessDialog').open`), shown = () => ev(`el('notice').offsetHeight>0?el('notice').textContent:''`);
+  ck(await shown() === '', 'sin avisos con la misma version');
+  await ev(`__none=true;connectHandler()`);
+  ck((await shown()).includes('Left Ctrl + Right Shift + C + O'), 'lista vacia: explica el modo configuracion');
+  await ev(`__none=false;__dev.productId=0xc000;void connectHandler()`);
+  await sleep(500);
+  ck(await open() && await shown() === '' && await ev(`el('connection').textContent`) === 'Not connected' && await ev(`__refused`) === 0,
+     'pide los dos Shift y no manda nada mas');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('11-permiso', r);
+  }
+  await ev(`document.querySelector('#accessDialog [value=cancel]').click()`);
+  await sleep(200);
+  ck(!(await open()) && !(await ev(`__dev.opened`)), 'cancelar desconecta');
+  await ev(`void connectHandler()`);
+  await sleep(500);
+  await ev(`__shifts()`);
+  await sleep(900);
+  ck(!(await open()) && await ev(`el('connection').textContent+'|'+el('exitButton').textContent+'|'+__refused`) ===
+         'Connected|Disconnect|0',
+     'con los dos Shift conecta');
+  await ev(
+      `(()=>{const s=document.querySelector('[data-key="12"]');s.value=30;s.dispatchEvent(new Event('change',{bubbles:true}));displays[0].name='Sin guardar';renderLayout()})()`);
+  await sleep(50);
+  ck(await ev(`__set[0][12]`) === 30, 'el ajuste se prueba en el momento');
+  const n = await ev(`__asked`);
+  await ev(`lastSentAt=0;dispatchEvent(new Event('pointerdown'))`);
+  ck(await ev(`__asked`) === n + 1, 'usar la pagina la mantiene abierta');
+  await ev(`__set[0]={};__expire()`);
+  await sleep(500);
+  ck(await open() && await ev(`el('accessTitle').textContent`) === 'Are you still there?', 'al caducar lo vuelve a pedir');
+  await ev(`__shifts()`);
+  await sleep(300);
+  await ev(`document.querySelector('[data-save-settings]').click()`);
+  await sleep(200);
+  ck(!(await open()) && await ev(`displays[0].name+'|'+__set[0][12]+'|'+__refused`) === 'Sin guardar|30|0',
+     'y no se pierde lo que habia sin guardar');
+  await ev(`__vals[78]=8202;readHandler()`);
+  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.82.0'), 'avisa si la version es otra');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('12-version', r);
+  }
+  const reboots = await ev(`__reboots`);
+  await ev(`el('exitButton').click()`);
+  await sleep(100);
+  ck(await ev(`!__open&&!__dev.opened&&__reboots===${reboots}&&el('connection').textContent==='Not connected'`),
+     'Disconnect cierra el permiso sin reiniciar');
   ck(!errs.length, 'sin excepciones ' + errs.join(' // '));
 } catch (e) {
   console.log('EXCEPCION', e.message);
