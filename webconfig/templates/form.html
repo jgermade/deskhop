@@ -1,62 +1,46 @@
-{# templates/form.html #}
+{# templates/form.html: one setting. Its name, type and so on come from form.py #}
 
 {% set key = item.key %}
 
-{% macro input(item, type='text', class='api', name='name') %}
-<input class="{{ class }}" type="{{ type }}" name="{{ name }}{{ key }}" data-type="{{ item.type }}" data-key="{{ key }}"{% if item.scale != 1 %} data-scale="{{ item.scale }}"{% endif %}
-  onchange="valueChangedHandler(this)"
-{% endmacro %}
+{% macro api(item, type, class='api') %}
+<input class="{{ class }}" type="{{ type }}" name="x" data-type="{{ item.type }}" data-key="{{ item.key }}"{% if item.scale != 1 %} data-scale="{{ item.scale }}"{% endif %}{% endmacro %}
 
-{% macro label(item, class='label-inline', add='') %}
-<label class="{{class}}"> {{ item.name }}{{ add }}</label>
-{% endmacro %}
-
-{% block form_render %}
-  {% if item.get("elem") == "hex_info" %}
-    {{ label(item, add=':') }}
-    {{ input(item, class='content api') }} data-hex readonly />
-
-  {% elif item.get("elem") == "fw_version" %}
-    {{ label(item, class='') }}
-    {{ input(item) }} data-fw-ver readonly />
-
-  {% elif item.get("elem") == "label" %}
-    {{ label(item, class='') }}
-
-  {% elif item.get("elem") == "range" %}
-  <div class="clearfix">
-    <form>
-      {{ label(item, add='=') }}
-
-      {{ input(item, class='input-inline', type='number', name='aInput') }}
-        readonly oninput="this.form.aRange{{ key }}.value=this.value" />
-
-      {{ input(item, class='range api', type='range', name='aRange') }}
-        min="{{ item['values'].min }}" max="{{ item['values'].max }}" oninput="this.form.aInput{{key}}.value=this.value" />
-    </form>
-
-  </div>
-
-  {% elif item.get("elem") == "checkbox" %}
-  <div class="clearfix">
-    {{ label(item) }}
-    {{ input(item, type="checkbox") }}  />
-
-  </div>
-
-  {% elif item["values"] %}
-    {{ label(item, class='') }}
-    <select class="api" data-type="{{ item.type }}" data-key="{{ key }}" required>
-    <option disabled selected value></option>
-
-    {% for k, v in item["values"].items() %}
-    <option value="{{ k }}">{{ v }}</option>
-    {% endfor %}
-    </select><br />
+{% if item.elem == "heading" %}
+<h4 class="wide">{{ item.name }}</h4>
+{% else %}
+<label class="field {{ item.css }}{% if item.elem in ['range', 'speed'] %} wide{% endif %}">
+  {% if item.elem == "checkbox" %}
+    {{ api(item, 'checkbox') }} onchange="valueChangedHandler(this)">{{ item.name }}
 
   {% else %}
-      {{ label(item, class='') }}
-      {{ input(item) }}  />
+    {% if item.elem in ["range", "speed"] %}<output></output>{% endif %}
+    <span class="field-name">{{ item.name }}</span>
 
+    {% if item.elem in ["range", "speed"] %}
+      {{ api(item, 'range') }} min="{{ item['values'].min }}" max="{{ item['values'].max }}"
+        oninput="this.closest('.field').querySelector('output').value=this.value" onchange="{{ 'speed' if item.elem == 'speed' else 'value' }}ChangedHandler(this)">
+      {% if item.elem == "speed" %}
+      <input class="api" type="hidden" data-type="{{ item.type }}" data-key="{{ key + 1 }}">
+      {% endif %}
+
+    {% elif item.elem == "hex_info" %}
+      {{ api(item, 'text') }} data-hex readonly>
+
+    {% elif item.elem == "fw_version" %}
+      {{ api(item, 'text') }} data-fw-ver readonly>
+
+    {% elif item["values"] %}
+      <select class="api" data-type="{{ item.type }}" data-key="{{ key }}" required>
+        <option disabled selected value></option>
+        {% for k, v in item["values"].items() %}
+        <option value="{{ k }}">{{ v }}</option>
+        {% endfor %}
+      </select>
+
+    {% else %}
+      {{ api(item, 'text') }} onchange="valueChangedHandler(this)">
+    {% endif %}
   {% endif %}
-{% endblock %}
+  {% if item.help %}<span class="field-help">{{ item.help }}</span>{% endif %}
+</label>
+{% endif %}

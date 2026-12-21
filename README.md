@@ -1,3 +1,24 @@
+<img src="site/logo.svg" alt="" width="180">
+
+# DeskHopper
+
+[![Build](https://github.com/jgermade/deskhopper/actions/workflows/build.yml/badge.svg)](https://github.com/jgermade/deskhopper/actions/workflows/build.yml)
+
+DeskHopper is a fork of [DeskHop](https://github.com/hrvach/deskhop) by Hrvoje Cavrak, for the same hardware. It adds:
+
+- **Display layout**: draw your desk and the cursor crosses between all displays where they touch, side by side or stacked. Several displays on the same computer work with macOS for now.
+- **Remaps**: any key, mouse button, wheel movement or combination into any other, for one computer or for both.
+- **Configuration from either computer**, on a page that detects your displays.
+- **Firmware updates that can't be cut short** by a hotkey while one board copies them from the other.
+
+[Website and downloads](https://jgermade.github.io/deskhopper/)
+
+The tests run with `tests/run.sh`. Each push to main runs them and builds the firmware (`build.yml`). To publish a version, run the *Release* workflow and choose which part of the number goes up.
+
+What follows is the documentation of the original project, which still applies.
+
+------
+
 # DeskHop - Fast Desktop Switching
 
 Did you ever notice how, in the crazy world of tech, there's always that one quirky little project trying to solve a problem so niche that its only competitors might be a left-handed screwdriver and a self-hiding alarm clock?
@@ -88,11 +109,11 @@ To rebuild the disk, check disk/ folder and run ```./create.sh```, tweak to your
 
 ## Using a pre-built image
 
-Alternatively, you can use the [pre-built images](https://github.com/hrvach/deskhop/releases). Since version 0.6 there is only a single universal image. You need the .uf2 file which you simply copy to the device in one of the following ways:
+Alternatively, you can use the [pre-built images](https://github.com/jgermade/deskhopper/releases). Since version 0.6 there is only a single universal image. You need the .uf2 file which you simply copy to the device in one of the following ways:
 
 ## Upgrading firmware
 
-**Option 1** - (firmware 0.6 and later) Put the device in "config mode" by simultaneously pressing **left ctrl + right shift + c + o**. Device your keyboard is plugged into will reboot and turn into a USB drive called "DESKHOP". All you need to do is copy the .uf2 file to it. Once image is verified, device will flash and reboot, then proceed to upgrade the other board. During this operation the led will blink. Once it's done, it will write flash and reboot, completing the operation.
+**Option 1** - (firmware 0.6 and later) Put the device in "config mode" by simultaneously pressing **left ctrl + right shift + c + o**. Device your keyboard is plugged into will reboot and turn into a USB drive called "DESKHOPPER". All you need to do is copy the .uf2 file to it. Once image is verified, device will flash and reboot, then proceed to upgrade the other board. During this operation the led will blink. Once it's done, it will write flash and reboot, completing the operation.
 
 _Note_ - This is not an actual generic USB drive, you can't use it to copy files to it.
 
@@ -240,6 +261,7 @@ _Config_:
 
 _Usage_:
 
+- ```Left CTRL + Left Shift + 1, 2, 3 or 4``` - Use that layout profile, see below. Press it again with the cursor on the main display if it got lost
 - ```Right CTRL + Right ALT``` - Toggle slower mouse mode
 - ```Right CTRL + K``` - Lock/Unlock mouse desktop switching
 - ```Right CTRL + L``` - Lock both outputs at once (set output OS before, see shortcuts below)
@@ -268,13 +290,27 @@ Your main screens need to be in the middle, and secondary screen(s) on the edges
 
 ![Multiple screens per output](img/deskhop-scr.png)
 
-### Web configuration mode
+### Layout profiles
 
-Starting with fw 0.6, an improved configuration mode is introduced. To configure your device, follow these instructions:
+A display can move from one computer to the other, with an HDMI switch or by changing its input. Draw each arrangement as a profile on the config page, up to four, and press ```Left CTRL + Left Shift + 1``` to ```4``` after moving the display. An empty profile starts as a copy of the one you were looking at, so usually you only have to change the computer of one display. The device can't notice the change on its own, as computers don't tell keyboards and mice which displays they have.
+
+### Web configuration
+
+Since version 0.82.0 there is no need to leave normal mode:
+
+1. Open the [config page](https://jgermade.github.io/deskhopper/config/), or your own copy of `webconfig/config.htm`, with Chrome / Chromium on any of the two computers.
+
+1. Click connect and choose DeskHopper.
+
+1. Hold **Left Shift + Right Shift** for a second, on the keyboard connected to DeskHopper. Only that computer can configure it, until you disconnect or 5 minutes go by without using the page.
+
+If something goes wrong, or you prefer the page stored in the device, use the configuration mode.
+
+### Configuration mode
 
 1. Press Left Ctrl + Right Shift + C + O - your device will reboot and enter configuration mode (on the side your keyboard is plugged into). LED will keep blinking during the configuration session.
 
-1. A new USB drive will appear named "DESKHOP" with a single file, config.htm
+1. A new USB drive will appear named "DESKHOPPER" with a single file, config.htm
 
 1. Open that file with Chromium / Chrome. Unfortunately FF is not supported right now, since they avoid implementing WebHID.
 
@@ -305,7 +341,7 @@ KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct
 
 **Q**: Why not simply create a nice online web page like Via instead of dealing with this weird USB drive thing?
 
-**A**: Loading javascript from a random online location that interacts with your input devices is a potential security risk. The configuration web page is local only and nothing is ever loaded externally.
+**A**: Now there is one, but you don't need it. Loading javascript from a random online location that interacts with your input devices is a potential security risk, so the device still carries its own page, which never loads anything from outside. Whatever page you use, nothing gets through until you hold both Shift keys or enter the configuration mode.
 
 Please note the config web page is not "weird" because of deliberate obfuscation - it's self-decompressing due to very limited storage. Entire source is 100% open and a part of this repo. You are encouraged to rebuild everything yourself.
 
@@ -320,7 +356,7 @@ Do this test by first plugging the keyboard on one side and then on the other. I
 Some features are missing on purpose, despite the fact it would make the device easier to use or simpler to configure. Here is a quick breakdown of these decisions:
 
 - There is no copy-paste or _any_ information sharing between systems. This prevents information leakage.
-- No webhid device management without explicit user consent. No inbound connectivity from the output computers, with the only exception of standard keyboard LED on/off messages and hard limited to 1 byte of data.
+- No webhid device management without explicit user consent, given with the keyboard connected to the device: either the configuration mode, or holding both Shift keys when the config page asks. While it lasts, any program on that computer could use it too, so disconnect when you are done. No other inbound connectivity from the output computers, with the only exception of standard keyboard LED on/off messages and hard limited to 1 byte of data.
 - No FW upgrade triggering from the outputs. Only explicit and deliberate user action through a special keyboard shortcut may do that.
 - No plugged-in keyboard/mouse custom endpoints are exposed or information forwarded towards these devices. Their potential vulnerabilities are effectively firewalled from the computer.
 - No input history is allowed to be retained.

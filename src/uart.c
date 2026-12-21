@@ -81,6 +81,14 @@ const uart_handler_t uart_handler[] = {
     {.type = GET_VAL_MSG, .handler = handle_api_msgs},
     {.type = GET_ALL_VALS_MSG, .handler = handle_api_read_all_msg},
     {.type = SET_VAL_MSG, .handler = handle_api_msgs},
+    {.type = SET_BLOCK_MSG, .handler = handle_set_block_msg},
+    {.type = GET_BLOCK_MSG, .handler = handle_get_block_msg},
+    {.type = SAVE_BLOCK_MSG, .handler = handle_save_block_msg},
+    {.type = BLOCK_STATUS_MSG, .handler = handle_block_status_msg},
+    {.type = CAPTURE_MSG, .handler = handle_capture_msg},
+    {.type = CONFIG_MODE_MSG, .handler = handle_config_mode_msg},
+    {.type = ACCESS_MSG, .handler = handle_access_msg},
+    {.type = PROFILE_MSG, .handler = handle_profile_msg},
 
     /* Firmware */
     {.type = REQUEST_BYTE_MSG, .handler = handle_request_byte_msg},

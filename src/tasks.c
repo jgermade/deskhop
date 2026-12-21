@@ -138,6 +138,16 @@ void screensaver_task(device_t *state) {
     last_pointer_move = time_us_32();
 }
 
+/* The other board needs to know, so both leave config mode at the same time */
+static uint16_t config_mode_seconds_left(device_t *state) {
+    const uint64_t now = time_us_64();
+
+    if (!state->config_mode_active || now > state->config_mode_timer)
+        return 0;
+
+    return (state->config_mode_timer - now) / 1000000;
+}
+
 /* Periodically emit heartbeat packets */
 void heartbeat_output_task(device_t *state) {
     /* If firmware upgrade is in progress, don't touch flash_cs */
@@ -146,7 +156,7 @@ void heartbeat_output_task(device_t *state) {
 
     if (state->config_mode_active) {
         /* Leave config mode if timeout expired and user didn't click exit */
-        if (time_us_64() > state->config_mode_timer)
+        if (time_us_64() > state->config_mode_timer && !is_copying_firmware(state))
             reboot();
 
         /* Keep notifying the user we're still in config mode */
@@ -163,6 +173,7 @@ void heartbeat_output_task(device_t *state) {
         .type = HEARTBEAT_MSG,
         .data16 = {
             [0] = state->_running_fw.version,
+            [1] = config_mode_seconds_left(state),
             [2] = state->active_output,
         },
     };
@@ -173,13 +184,21 @@ void heartbeat_output_task(device_t *state) {
 
 /* Process other outgoing hid report messages. */
 void process_hid_queue_task(device_t *state) {
+    static uint32_t vendor_ready_at;
     hid_generic_pkt_t packet;
+
+    if (tud_hid_n_ready(ITF_NUM_HID_VENDOR))
+        vendor_ready_at = time_us_32();
 
     if (!queue_try_peek(&state->hid_queue_out, &packet))
         return;
 
-    if (!tud_hid_n_ready(packet.instance))
+    if (!tud_hid_n_ready(packet.instance)) {
+        /* Nobody reads our answers once the config page is closed. Drop them, media keys wait behind. */
+        if (packet.instance == ITF_NUM_HID_VENDOR && time_us_32() - vendor_ready_at > _MS(200))
+            queue_try_remove(&state->hid_queue_out, &packet);
         return;
+    }
 
     /* Only the keyboard interface can be in boot protocol, so discard other reports. */
     if (tud_hid_n_get_protocol(packet.instance) == HID_PROTOCOL_BOOT) {
@@ -197,11 +216,29 @@ void process_hid_queue_task(device_t *state) {
 
 /* Task that handles copying firmware from the other device to ours */
 void firmware_upgrade_task(device_t *state) {
-    if (!state->fw.upgrade_in_progress || !state->fw.byte_done)
+    if (!state->fw.upgrade_in_progress)
         return;
 
     if (queue_is_full(&state->uart_tx_queue))
         return;
+
+    if (!state->fw.byte_done) {
+        const uint32_t now = time_us_32();
+
+        if (now - state->fw.requested_at < FW_COPY_RETRY_US)
+            return;
+
+        /* The other board went away, it might come back with a different firmware. We can't stop
+           here as ours is no longer complete, so keep asking for the first byte. */
+        if (now - state->fw.answered_at > FW_COPY_TIMEOUT_US) {
+            state->fw.address     = 0;
+            state->fw.checksum    = 0xffffffff;
+            state->fw.answered_at = now;
+        }
+
+        request_byte(state, state->fw.address);
+        return;
+    }
 
     /* If we're on the last element of the current page, page is done - write it.
        Address zero is not the end of a page: nothing has arrived yet */
@@ -213,11 +250,22 @@ void firmware_upgrade_task(device_t *state) {
 
     /* End condition, when reached the process is completed. */
     if (state->fw.address >= STAGING_IMAGE_SIZE) {
+        /* What we wrote has to be what we received, and also a whole firmware: if the other board
+           went away for a moment, it could have come back with a different one. */
+        const uint32_t checksum = calculate_firmware_crc32();
+        const bool is_valid     = checksum == ~state->fw.checksum && checksum == _firmware_metadata.checksum;
+
+        /* We run from RAM, so we can still copy it again */
+        if (!is_valid && ++state->fw.failed_copies < FW_COPY_ATTEMPTS) {
+            state->fw.address  = 0;
+            state->fw.checksum = 0xffffffff;
+            return;
+        }
+
         state->fw.upgrade_in_progress = 0;
-        state->fw.checksum = ~state->fw.checksum;
 
         /* Checksum mismatch, we wipe the stage 2 bootloader and rely on ROM recovery */
-        if(calculate_firmware_crc32() != state->fw.checksum) {
+        if (!is_valid) {
             flash_range_erase((uint32_t)ADDR_FW_RUNNING - XIP_BASE, FLASH_SECTOR_SIZE);
             reset_usb_boot(1 << PICO_DEFAULT_LED_PIN, 0);
         }

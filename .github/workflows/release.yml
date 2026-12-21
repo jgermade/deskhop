@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version goes up
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+
+concurrency: release
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: echo "tag=v$(python3 misc/release.py bump "$BUMP")" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/build
+
+      - name: Commit and tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CMakeLists.txt webconfig/config.htm webconfig/config-unpacked.htm disk/disk.img
+          git commit -m "Release $TAG"
+          git tag "$TAG"
+          git push --atomic origin HEAD:main "$TAG"
+
+      - name: Create the release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          cp build/deskhopper.uf2 "deskhopper-$TAG.uf2"
+          sha256sum "deskhopper-$TAG.uf2" > "deskhopper-$TAG.uf2.sha256"
+          gh release create "$TAG" --title "DeskHopper $TAG" --generate-notes \
+            "deskhopper-$TAG.uf2" "deskhopper-$TAG.uf2.sha256"
+
+      - name: Build the landing page
+        run: python3 misc/release.py site build/deskhopper.uf2 _site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

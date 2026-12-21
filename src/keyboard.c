@@ -94,6 +94,31 @@ hotkey_combo_t hotkeys[] = {
      .acknowledge    = true,
      .action_handler = &config_enable_hotkey_handler},
 
+    /* Use another layout profile. Exact, as MacOS has Cmd + Ctrl + Shift + 4 for screenshots. */
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_1},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_2},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_3},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_4},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
     /* Hold down left shift + right shift + F12 + A ==> firmware upgrade mode for board A (kbd) */
     {.modifier       = KEYBOARD_MODIFIER_RIGHTSHIFT | KEYBOARD_MODIFIER_LEFTSHIFT,
      .keys           = {HID_KEY_A},
@@ -127,6 +152,9 @@ bool key_in_report(uint8_t key, const hid_keyboard_report_t *report) {
 bool check_specific_hotkey(hotkey_combo_t keypress, const hid_keyboard_report_t *report) {
     /* We expect all modifiers specified to be detected in the report */
     if (keypress.modifier != (report->modifier & keypress.modifier))
+        return false;
+
+    if (keypress.exact && keypress.modifier != report->modifier)
         return false;
 
     for (int n = 0; n < keypress.key_count; n++) {
@@ -194,6 +222,7 @@ void release_all_keys(device_t *state) {
     
     static hid_keyboard_report_t empty_report = {0};
     queue_kbd_report(&empty_report, state);
+    remap_release(state);
 }
 
 
@@ -267,7 +296,7 @@ void send_key(hid_keyboard_report_t *report, device_t *state) {
 
     if (CURRENT_BOARD_IS_ACTIVE_OUTPUT) {
         /* Queue the combined report */
-        queue_kbd_report(&combined_report, state);
+        send_keyboard_to_host(state, &combined_report);
         state->last_activity[BOARD_ROLE] = time_us_64();
     } else {
         /* Send the combined report to ensure all keys are included */
@@ -316,8 +345,9 @@ void process_keyboard_report(uint8_t *raw_report, int length, uint8_t itf, hid_i
     /* Update the keyboard state for this device */
     update_kbd_state(state, &new_report, itf);
 
-    /* Check if any hotkey was pressed */
-    hotkey = check_all_hotkeys(&new_report, state);
+    /* Check if any hotkey was pressed, unless the config page is asking for a combination */
+    if (!remap_capturing(state))
+        hotkey = check_all_hotkeys(&new_report, state);
 
     /* ... and take appropriate action */
     if (hotkey != NULL) {

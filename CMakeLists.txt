@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.6)
 
 ## Version Configuration.
-## Define e.g. 0.72 as major 0 and minor 72
+## Define e.g. 0.81.2 as major 0, minor 81 and patch 2. Minor and patch go up to 99.
+## A board only copies the firmware from the other one if this is higher than its own.
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 80)
+set(VERSION_MINOR 83)
+set(VERSION_PATCH 1)
 
 ## Release Type Selection
 option(DH_DEBUG "Build a debug version" OFF)
@@ -21,7 +23,7 @@ set(SRC_DIR ${CMAKE_CURRENT_LIST_DIR}/src)
 include(${PICO_SDK_PATH}/pico_sdk_import.cmake)
 
 ## Project Setup
-project(deskhop_project C CXX ASM)
+project(deskhopper_project C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(PICO_COPY_TO_RAM 1)
@@ -64,6 +66,11 @@ set(COMMON_SOURCES
   ${SRC_DIR}/setup.c
   ${SRC_DIR}/keyboard.c
   ${SRC_DIR}/mouse.c
+  ${SRC_DIR}/layout.c
+  ${SRC_DIR}/profiles.c
+  ${SRC_DIR}/keymap.c
+  ${SRC_DIR}/remap.c
+  ${SRC_DIR}/access.c
   ${SRC_DIR}/tasks.c
   ${SRC_DIR}/led.c
   ${SRC_DIR}/uart.c
@@ -95,7 +102,7 @@ set(COMMON_LINK_LIBRARIES
   pico_unique_id
   Pico-PIO-USB
 )
-set(binary deskhop)
+set(binary deskhopper)
 
 ## Disk Image Configuration
 # This assembles disk.S, then updates the elf section in post-build
@@ -104,6 +111,7 @@ set(binary deskhop)
 set(DISK_ASM "${CMAKE_CURRENT_LIST_DIR}/disk/disk.S")
 set(DISK_BIN "${CMAKE_CURRENT_LIST_DIR}/disk/disk.img")
 set_property(SOURCE ${DISK_ASM} APPEND PROPERTY COMPILE_OPTIONS "-x" "assembler-with-cpp")
+set_property(SOURCE ${DISK_ASM} APPEND PROPERTY OBJECT_DEPENDS ${DISK_BIN})
 
 add_executable(${binary} ${DISK_ASM})
 
@@ -112,6 +120,7 @@ target_compile_definitions(${binary}
     PRIVATE
     VERSION_MAJOR=${VERSION_MAJOR}
     VERSION_MINOR=${VERSION_MINOR}
+    VERSION_PATCH=${VERSION_PATCH}
     PIO_USB_USE_TINYUSB=${PIO_USE_TINYUSB}
     PIO_USB_DP_PIN_DEFAULT=${DP_PIN_DEFAULT}
     __disk_file_path__="${DISK_BIN}"
@@ -138,7 +147,7 @@ pico_set_linker_script(${binary} ${CMAKE_SOURCE_DIR}/misc/memory_map.ld)
 pico_add_extra_outputs(${binary})
 
 # For internal firmware use, to simplify comparison: 0.72 -> 172
-math(EXPR FIRMWARE_VERSION "${VERSION_MAJOR} * 1000 + ${VERSION_MINOR} + 100")
+math(EXPR FIRMWARE_VERSION "${VERSION_MAJOR} * 10000 + ${VERSION_MINOR} * 100 + ${VERSION_PATCH} + 100")
 
 ## Post-Build Commands
 add_custom_command(

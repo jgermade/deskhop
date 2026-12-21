@@ -40,8 +40,13 @@ size_t             get_field_map_length(void);
  *==============================================================================*/
 
 void load_config(device_t *);
+void load_layouts(device_t *);
+void forget_layouts(device_t *);
+enum block_status_e apply_layout(device_t *, uint8_t profile, const layout_t *);
+enum block_status_e apply_keymap(device_t *, const keymap_t *);
+void load_keymap(device_t *);
 void queue_cfg_packet(uart_packet_t *, device_t *);
 void reset_config_timer(device_t *);
 void save_config(device_t *);
-bool validate_packet(uart_packet_t *);
+bool validate_packet(const uart_packet_t *);
 void wipe_config(void);

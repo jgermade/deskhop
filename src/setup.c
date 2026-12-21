@@ -111,8 +111,10 @@ int board_autoprobe(void) {
 
 bool is_config_mode_active(device_t *state) {
     /* Watchdog registers survive reboot (RP2040 datasheet section 2.8.1.1) */
+    state->has_keyboard = watchdog_hw->scratch[6] == MAGIC_WORD_2;
+
     bool is_active = (watchdog_hw->scratch[5] == MAGIC_WORD_1 &&
-                      watchdog_hw->scratch[6] == MAGIC_WORD_2);
+                      (state->has_keyboard || watchdog_hw->scratch[6] == MAGIC_WORD_3));
 
     /* Remove, so next reboot it's no longer active */
     if (is_active)
@@ -213,6 +215,8 @@ void initial_setup(device_t *state) {
 
     /* Search the persistent storage sector in flash for valid config or use defaults */
     load_config(state);
+    load_layouts(state);
+    load_keymap(state);
 
     /* Init and enable the on-board LED GPIO as output */
     gpio_init(GPIO_LED_PIN);

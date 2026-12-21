@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskHopper: one keyboard and mouse, two computers</title>
+<meta name="description" content="Open source firmware that shares a keyboard and mouse between two computers, and lets the cursor cross between all their displays.">
+<link rel="icon" href="icon.svg">
+<style>
+:root { color-scheme: light; --bg: #eceef2; --surface: #fff; --raised: #fff; --line: #ccd2da; --ink: #242a33; --muted: #566170; --orange: #d85a33; --teal: #247b88; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--bg); font: 1.0625rem/1.6 system-ui, sans-serif; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem; }
+a { color: #1c6571; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); letter-spacing: -.02em; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
+h3 { font-size: 1.15rem; }
+p { max-width: 65ch; margin: .75rem 0 0; }
+header { background: #20262e; color: #f1f3f6; }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: .8rem; }
+header nav { display: flex; gap: 1.5rem; }
+header nav a { color: #b3bcc8; text-decoration: none; }
+header nav a:hover { color: #fff; }
+.name { display: flex; align-items: center; gap: .7rem; font-size: 1.4rem; font-weight: 700; }
+.name img { height: 2.6rem; }
+.name span span { color: #f0714a; }
+.hero { padding: 4rem 0 3rem; border-bottom: 1px solid var(--line); }
+.hero p { font-size: 1.2rem; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 1.75rem; }
+.button { padding: .7rem 1.3rem; border-radius: 7px; background: #c14a24; color: #fff; font-weight: 600; text-decoration: none; }
+.button:hover { background: #a83d1b; }
+a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.desk { display: block; width: 100%; max-height: 480px; margin-top: 2.5rem; }
+.desk .k { fill: #f9e6df; stroke: var(--orange); }
+.desk .m { fill: #dcebed; stroke: var(--teal); }
+.desk rect { stroke-width: 4; }
+.desk text { font: 600 24px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
+.desk .path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 3 11; stroke-linecap: round; opacity: .6; }
+.desk .cursor { fill: var(--ink); stroke: #fff; stroke-width: 2.5; offset-path: path("M260 90 L260 390 L420 390 L420 200 L760 150 L1270 230"); offset-rotate: 0deg; offset-distance: 100%; animation: cross 9s ease-in-out infinite alternate; }
+@keyframes cross { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { .desk .cursor { animation: none; } }
+section.wrap { padding-block: 4rem 0; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin: 2rem 0 1.5rem; }
+.features > div { padding: 1.3rem 1.5rem 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.features p { color: var(--muted); }
+.table { overflow-x: auto; }
+table { width: 100%; margin-top: 1.5rem; border-collapse: collapse; }
+th, td { padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+kbd { padding: .1rem .45rem; border: 1px solid var(--line); border-radius: 5px; background: var(--raised); font: inherit; font-size: .95em; white-space: nowrap; }
+ol { max-width: 65ch; padding-left: 1.3rem; }
+li { margin-top: .6rem; }
+footer { margin-top: 4rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <div class="name"><img src="icon.svg" alt=""><span>Desk<span>Hopper</span></span></div>
+  <nav>
+    <a href="#install">Install</a>
+    <a href="config/">Configure</a>
+    <a href="https://github.com/jgermade/deskhopper">GitHub</a>
+  </nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <h1>One keyboard and mouse, two computers, every display</h1>
+  <p>Push the cursor past the edge of a display and it comes out on the next one, even if it belongs to the other computer. The keyboard follows.</p>
+  <div class="actions">
+    <a class="button" href="firmware/deskhopper.uf2" download="deskhopper-v{{version}}.uf2">Download v{{version}}</a>
+    <a href="https://github.com/jgermade/deskhopper/releases">All releases</a>
+  </div>
+
+  <svg class="desk" viewBox="0 0 1460 540" role="img" aria-label="Four displays on a desk, two of each computer, and the cursor crossing all of them">
+    <rect class="k" x="20" y="30" width="527" height="296" rx="8"/><text x="150" y="70">Computer 1</text>
+    <rect class="k" x="192" y="330" width="296" height="197" rx="8"/><text x="340" y="505">Computer 1</text>
+    <rect class="m" x="551" y="12" width="560" height="314" rx="8"/><text x="1010" y="52">Computer 2</text>
+    <rect class="m" x="1115" y="130" width="302" height="196" rx="8"/><text x="1266" y="304">Computer 2</text>
+    <path class="path" d="M260 90 L260 390 L420 390 L420 200 L760 150 L1270 230"/>
+    <path class="cursor" d="M0 0 L0 31 L8 24 L13 36 L19 33 L14 22 L24 22 Z"/>
+  </svg>
+</div></div>
+
+<section class="wrap">
+  <h2>Nothing to install on the computers</h2>
+  <p>DeskHopper runs on two small boards, one per computer. Each computer just sees a keyboard and a mouse.</p>
+  <div class="features">
+    <div><h3>Draw your desk</h3><p>Place your displays the way they really are, side by side or stacked, in any size. The cursor crosses where they touch, at the same height. If a display moves to the other computer, change profile with a hotkey.</p></div>
+    <div><h3>Remap anything</h3><p>Keys, mouse buttons, the wheel and any combination of them, for one computer or for both.</p></div>
+    <div><h3>Configure from the browser</h3><p>Open the <a href="config/">settings page</a> in Chrome on either computer, and hold both Shift keys to let it in. There is a copy on the device too.</p></div>
+  </div>
+  <p>Several displays on the same computer work with macOS for now. With one display each, Linux and Windows work too.</p>
+</section>
+
+<section class="wrap">
+  <h2>Remaps</h2>
+  <div class="table"><table>
+    <thead><tr><th>You press</th><th>The computer gets</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>Left Ctrl</kbd> + <kbd>C</kbd></td><td><kbd>Left Cmd</kbd> + <kbd>C</kbd></td><td>Both computers</td></tr>
+      <tr><td><kbd>Back button</kbd></td><td><kbd>Left Cmd</kbd> + <kbd>Left click</kbd></td><td>Only one</td></tr>
+      <tr><td><kbd>Scroll left</kbd></td><td><kbd>Left Ctrl</kbd> + <kbd>←</kbd></td><td>Both computers</td></tr>
+      <tr><td><kbd>Caps Lock</kbd></td><td>Nothing</td><td>Both computers</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="wrap" id="install">
+  <h2>Install</h2>
+  <p>You need the DeskHop hardware. The <a href="https://github.com/hrvach/deskhop">original project</a> explains how to build it or where to get it.</p>
+  <ol>
+    <li><a href="firmware/deskhopper.uf2" download="deskhopper-v{{version}}.uf2">Download the firmware</a>.</li>
+    <li>Hold the button of a board while you plug it into a computer. A drive called <kbd>RPI-RP2</kbd> shows up.</li>
+    <li>Copy the file there, and do the same with the other board.</li>
+    <li>With everything connected, open the <a href="config/">config page</a> in Chrome, connect and hold <kbd>Left Shift</kbd> + <kbd>Right Shift</kbd> for a second. Then draw your desk.</li>
+  </ol>
+  <p>No connection? Press <kbd>Left Ctrl</kbd> + <kbd>Right Shift</kbd> + <kbd>C</kbd> + <kbd>O</kbd> and open <kbd>config.htm</kbd> on the <kbd>DESKHOPPER</kbd> drive.</p>
+  <h3 style="margin-top:2rem">Update</h3>
+  <p>Press <kbd>Left Shift</kbd> + <kbd>Right Shift</kbd> + <kbd>A</kbd> and copy the new file to <kbd>RPI-RP2</kbd>. The other board copies it on its own. Leave everything plugged in for a minute.</p>
+</section>
+
+<footer><div class="wrap">
+  DeskHopper is based on <a href="https://github.com/hrvach/deskhop">DeskHop</a> by Hrvoje Cavrak, and it's free software under the <a href="https://github.com/jgermade/deskhopper/blob/main/LICENSE">GPL-3.0 license</a>.
+</div></footer>
+
+</body>
+</html>

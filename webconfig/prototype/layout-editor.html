@@ -361,13 +361,13 @@ function exampleLayout() {
   mbp.x = sam.x + S.w;      mbp.y = D.h - M.h;
 
   return {
-    computers: { A: { name: 'Mac 2', os: 2 }, B: { name: 'Mac 1', os: 2 } },
+    computers: { A: { name: 'Mac keyboard', os: 2 }, B: { name: 'Mac mouse', os: 2 } },
     monitors: [dell, low, sam, mbp],
     profiles: [
       { name: 'Normal', hotkey: 1, owner: { m1: 'A', m2: 'A', m3: 'B', m4: 'B' }, main: {},
         res: { m1: [1920, 1080], m2: [1440, 960], m3: [1920, 1080], m4: [1512, 982] } },
       /* The DELL and the Samsung are set to 1920×1080 (HiDPI) on both Macs. The Arzopa
-         alone on Mac 2 is not confirmed yet, so it borrows its value from "Normal". */
+         alone on Mac keyboard is not confirmed yet, so it borrows its value from "Normal". */
       { name: 'HDMI switch', hotkey: 2, owner: { m1: 'B', m2: 'A', m3: 'B', m4: 'B' }, main: {},
         res: { m1: [1920, 1080], m3: [1920, 1080], m4: [1512, 982] } },
     ],

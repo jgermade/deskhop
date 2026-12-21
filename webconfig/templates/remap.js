@@ -1,0 +1,210 @@
+/* ============================================================================
+ *  Key and mouse button remaps.
+ *  Has to match src/include/keymap.h
+ * ==========================================================================*/
+const KEYMAP = { magic: 0x50414D4B, header: 8, rule: 12, maxRules: 20, maxKeys: 3 };
+const captureMsg = 30, CAPTURE_MS = 10000;
+
+const MODIFIERS = ['Left Ctrl', 'Left Shift', 'Left Alt/Option', 'Left Cmd/Win', 'Right Ctrl', 'Right Shift', 'Right Alt/Option', 'Right Cmd/Win'];
+const BUTTONS = ['Left click', 'Right click', 'Middle click', 'Back button', 'Forward button', 'Button 6', 'Button 7', 'Button 8'];
+
+/* HID usage -> name. What they type depends on the keyboard layout, ask the browser for that. */
+const KEY_NAMES = {}, KEY_CODES = {};
+{
+  const name = (first, names) => names.forEach((n, i) => { KEY_NAMES[first + i] = n; });
+  const code = (first, codes) => codes.forEach((c, i) => { KEY_CODES[first + i] = c; });
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], digits = [...'1234567890'], f = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `F${a + i}`);
+  name(4, letters);
+  name(30, digits);
+  name(40, ['Enter', 'Esc', 'Backspace', 'Tab', 'Space', '-', '=', '[', ']', '\\', 'ISO #', ';', '\'', '`', ',', '.', '/', 'Caps Lock']);
+  name(58, f(1, 12));
+  name(70, ['Print Screen', 'Scroll Lock', 'Pause', 'Insert', 'Home', 'Page Up', 'Delete', 'End', 'Page Down', 'Right', 'Left', 'Down', 'Up', 'Num Lock']);
+  name(84, ['/', '*', '-', '+', 'Enter', ...digits, '.'].map(n => `Numpad ${n}`));
+  name(240, ['Scroll up', 'Scroll down', 'Scroll left', 'Scroll right']); /* Made up, see keymap.h */
+  name(100, ['ISO <', 'Menu', 'Power', 'Numpad =', ...f(13, 24)]);
+  code(4, letters.map(c => `Key${c}`));
+  code(45, ['Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', '', 'Semicolon', 'Quote', 'Backquote', 'Comma', 'Period', 'Slash']);
+  code(100, ['IntlBackslash']);
+}
+navigator.keyboard?.getLayoutMap?.().then(map => {
+  for (const key in KEY_CODES) if (map.has(KEY_CODES[key])) KEY_NAMES[key] = map.get(KEY_CODES[key]).toUpperCase();
+  renderRemaps();
+}).catch(() => {});
+
+/* DeskHopper's own hotkeys go first, a remap would never see these: [modifiers, key] */
+const HOTKEYS = [[0x01, 57], [0x10, 14], [0x10, 15], [0x21, 10], [0x21, 22], [0x21, 13], [0x21, 27], [0x03, 30], [0x03, 31], [0x03, 32], [0x03, 33], [0x22, 4], [0x22, 5]];
+
+let remaps = [];    /* {from, to, outputs}, both are {mods, buttons, keys: []} */
+let capture = null; /* {remap, side, seen, timer} */
+
+const emptyCombo = () => ({ mods: 0, buttons: 0, keys: [] });
+const isEmpty = c => !c.mods && !c.buttons && !c.keys.length;
+const sameCombo = (a, b) => comboKey(a) === comboKey(b);
+const comboKey = c => [c.mods, c.buttons, ...[...c.keys].sort()].join();
+
+function comboName(c) {
+  return [
+    ...MODIFIERS.filter((_, i) => c.mods >> i & 1),
+    ...c.keys.map(k => KEY_NAMES[k] || `Key ${k}`),
+    ...BUTTONS.filter((_, i) => c.buttons >> i & 1),
+  ].join(' + ');
+}
+
+/* --------------------------------------------------------- Device format */
+
+function encodeRemaps(list) {
+  const bytes = newBlock(KEYMAP.magic, list.length);
+  list.forEach((r, i) => {
+    const at = KEYMAP.header + i * KEYMAP.rule;
+    [r.from, r.to].forEach((c, side) => bytes.set([c.mods, c.buttons, ...c.keys], at + 5 * side));
+    bytes[at + 10] = r.outputs;
+  });
+  return bytes;
+}
+
+function decodeRemaps(bytes) {
+  if (!isValidBlock(bytes, KEYMAP.magic) || bytes[5] > KEYMAP.maxRules) return [];
+
+  return Array.from({ length: bytes[5] }, (_, i) => {
+    const at = KEYMAP.header + i * KEYMAP.rule;
+    const combo = p => ({ mods: bytes[p], buttons: bytes[p + 1], keys: [...bytes.subarray(p + 2, p + 5)].filter(Boolean) });
+    return { from: combo(at), to: combo(at + 5), outputs: bytes[at + 10] };
+  });
+}
+
+async function readRemaps() {
+  remaps = decodeRemaps(await readBlock(BLOCK.keymap));
+  showStatus('remapStatus', '');
+  renderRemaps();
+}
+
+/* --------------------------------------------------------------- Capture */
+
+/* The device tells us what is pressed and keeps it from the computer, so things like Cmd+Q can
+   be captured too, and it doesn't depend on the keyboard layout. */
+async function startCapture(remap, side) {
+  if (!device || !device.opened) return showStatus('remapStatus', 'Connect to the device first.', true);
+
+  stopCapture();
+  const end = Date.now() + CAPTURE_MS;
+  const tick = () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) return stopCapture();
+    el('captureSeconds').textContent = left;
+  };
+  capture = { remap, side, seen: emptyCombo(), timer: setInterval(tick, 200) };
+  tick();
+  showStatus('remapStatus', '');
+  renderRemaps();
+  await sendReport(captureMsg, [1]);
+}
+
+function stopCapture() {
+  if (!capture) return;
+  clearInterval(capture.timer);
+  capture = null;
+  sendReport(captureMsg, [0]);
+  renderRemaps();
+}
+
+/* Returns true if the report was about a capture */
+function handleCaptureReport(data) {
+  if (data[2] !== captureMsg) return false;
+  if (!capture) return true;
+
+  const [mods, buttons, ...rest] = data.slice(3, 11), keys = rest.filter(k => k > 3), { seen, remap, side } = capture;
+  if (mods || buttons || keys.length) {
+    seen.mods |= mods;
+    seen.buttons |= buttons;
+    seen.keys = [...new Set([...seen.keys, ...keys])];
+    return true;
+  }
+
+  /* Everything released */
+  const tooMany = seen.keys.length > KEYMAP.maxKeys;
+  if (!tooMany && !isEmpty(seen)) remap[side] = seen;
+  stopCapture();
+  if (tooMany) showStatus('remapStatus', `Up to ${KEYMAP.maxKeys} keys, besides Ctrl, Shift, Alt, Cmd and mouse buttons.`, true);
+  return true;
+}
+
+/* -------------------------------------------------------------- Rendering */
+
+function checkRemaps() {
+  const errors = [], warnings = [];
+
+  remaps.forEach((r, i) => {
+    const name = comboName(r.from);
+    if (isEmpty(r.from)) return errors.push(`Remap ${i + 1}: choose what to press.`);
+    if (sameCombo(r.from, r.to)) errors.push(`${name} becomes itself.`);
+    if (remaps.slice(0, i).some(o => sameCombo(o.from, r.from) && o.outputs & r.outputs)) errors.push(`${name} is there twice.`);
+
+    if (HOTKEYS.some(([mods, key]) => (r.from.mods & mods) === mods && r.from.keys.includes(key)))
+      warnings.push(`${name} is a DeskHopper hotkey, so it won't be remapped.`);
+    if (r.from.buttons === 1 && !r.from.mods && !r.from.keys.length && !(r.to.buttons & 1))
+      warnings.push('You won\'t be able to left click. To undo it, press Left Ctrl + Right Shift + C + O: it always works in config mode.');
+  });
+  return { errors, warnings };
+}
+
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+function renderRemaps() {
+  el('captureBanner').hidden = !capture;
+
+  const option = (group, names, value) => `<optgroup label="${group}">${names.map(([k, n]) => `<option value="${value}${k}">${escapeHtml(n)}</option>`).join('')}</optgroup>`;
+  const all = option('Modifiers', MODIFIERS.map((n, i) => [i, n]), 'm') + option('Mouse buttons', BUTTONS.map((n, i) => [i, n]), 'b')
+    + option('Mouse wheel', Object.entries(KEY_NAMES).filter(([k]) => k >= 240), 'k') + option('Keys', Object.entries(KEY_NAMES).filter(([k]) => k < 240), 'k');
+
+  const combo = (r, i, side) => {
+    const active = capture && capture.remap === r && capture.side === side;
+    return `<div class="remap-combo" data-side="${side}">
+      <div class="remap-name">${active ? 'Press it now…' : escapeHtml(comboName(r[side])) || (side === 'to' ? 'Nothing' : '—')}</div>
+      <button type="button" class="button" data-do="capture"${active ? ' disabled' : ''}>Press it</button>
+      <select data-do="add" aria-label="Add a key"><option value="">Add…</option>${all}</select>
+      ${isEmpty(r[side]) ? '' : '<button type="button" class="button button-clear" data-do="clear">Clear</button>'}</div>`;
+  };
+
+  el('remapList').innerHTML = remaps.map((r, i) => `<div class="remap" data-i="${i}">
+    ${combo(r, i, 'from')}<div class="remap-arrow">→</div>${combo(r, i, 'to')}
+    <div class="remap-where"><select data-do="outputs" aria-label="Where">${[[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]]
+      .map(([v, n]) => `<option value="${v}"${v === r.outputs ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    <button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button></div></div>`).join('');
+
+  const { errors, warnings } = checkRemaps();
+  el('remapWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="error">${escapeHtml(w)}</p>`).join('');
+  el('remapSave').disabled = errors.length > 0;
+  el('remapSave').title = errors[0] || '';
+  el('remapAdd').disabled = remaps.length >= KEYMAP.maxRules;
+}
+
+/* ------------------------------------------------------------ Interaction */
+
+function remapAt(target) {
+  return [remaps[target.closest('.remap')?.dataset.i], target.closest('.remap-combo')?.dataset.side];
+}
+
+el('remapList').addEventListener('click', event => {
+  const [remap, side] = remapAt(event.target), action = event.target.closest('[data-do]')?.dataset.do;
+  if (action === 'capture') return startCapture(remap, side);
+  if (action === 'clear') remap[side] = emptyCombo();
+  else if (action === 'remove') remaps = remaps.filter(r => r !== remap);
+  else return;
+  renderRemaps();
+});
+
+el('remapList').addEventListener('change', event => {
+  const [remap, side] = remapAt(event.target), value = event.target.value, n = Number(value.slice(1));
+  if (event.target.dataset.do === 'outputs') remap.outputs = Number(value);
+  else if (value[0] === 'm') remap[side].mods |= 1 << n;
+  else if (value[0] === 'b') remap[side].buttons |= 1 << n;
+  else if (value[0] === 'k' && !remap[side].keys.includes(n) && remap[side].keys.length < KEYMAP.maxKeys) remap[side].keys.push(n);
+  renderRemaps();
+});
+
+el('remapAdd').addEventListener('click', () => {
+  remaps.push({ from: emptyCombo(), to: emptyCombo(), outputs: 3 });
+  renderRemaps();
+});
+
+el('remapSave').addEventListener('click', () => writeBlock(BLOCK.keymap, encodeRemaps(remaps), 'remapStatus'));

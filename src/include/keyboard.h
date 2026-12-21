@@ -50,6 +50,18 @@ void     release_all_keys(device_t *);
 void     send_consumer_control(uint8_t *, device_t *);
 void     send_key(hid_keyboard_report_t *, device_t *);
 
+/*==============================================================================
+ *  Remapping, the last step before sending reports to our computer
+ *==============================================================================*/
+#define CAPTURE_TIMEOUT_US (10 * 1000 * 1000)
+
+bool     remap_capturing(device_t *);
+void     remap_task(device_t *);
+void     remap_release(device_t *);
+void     remap_start_capture(device_t *, bool);
+void     send_keyboard_to_host(device_t *, const hid_keyboard_report_t *);
+void     send_mouse_to_host(device_t *, const mouse_report_t *);
+
 /* ==================================================== *
  * Map hotkeys to alternative layouts
  * ==================================================== */

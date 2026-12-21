@@ -1,0 +1,34 @@
+name: Test and build
+description: Renders the config page, runs the tests and builds build/deskhopper.uf2
+
+runs:
+  using: composite
+  steps:
+    - name: Install build deps
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+        python3 -m venv "$RUNNER_TEMP/venv"
+        "$RUNNER_TEMP/venv/bin/pip" install -r webconfig/requirements.txt
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Render the config page and put it in the disk image
+      shell: bash
+      run: |
+        (cd webconfig && "$RUNNER_TEMP/venv/bin/python" -B render.py)
+        python3 disk/update.py
+
+    - name: Run tests
+      shell: bash
+      run: tests/run.sh
+
+    - name: Build firmware
+      shell: bash
+      run: |
+        cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        cmake --build build -j"$(nproc)"
+        python3 misc/release.py check build/deskhopper.uf2

@@ -12,6 +12,8 @@
 
 #include <stdint.h>
 #include "flash.h"
+#include "keymap.h"
+#include "layout.h"
 #include "packet.h"
 #include "screen.h"
 
@@ -29,6 +31,7 @@ typedef struct {
     action_handler_t action_handler;  // What to execute when the key combination is detected
     bool pass_to_os;                  // True if we are to pass the key to the OS too
     bool acknowledge;                 // True if we are to notify the user about registering keypress
+    bool exact;                       // True if no other modifiers can be pressed
 } hotkey_combo_t;
 
 typedef struct TU_ATTR_PACKED {
@@ -62,6 +65,9 @@ typedef struct {
     uint32_t checksum;
     uint16_t version;
     bool byte_done;           // Has the byte been successfully transferred
+    uint8_t failed_copies;    // How many times did we end up with a wrong checksum
+    uint32_t requested_at;    // When did we last ask for it
+    uint32_t answered_at;     // When did we last receive one
     bool upgrade_in_progress; // True if firmware transfer from the other box is in progress
 } fw_upgrade_state_t;
 
@@ -84,12 +90,44 @@ typedef struct {
     /* If not set to zero (previously reserved), gaming mode should be active by default */
     uint8_t gaming_mode_default;
     uint8_t led_mode;
-    uint8_t _reserved[2];
+    uint8_t profile; /* Layout profile in use */
+    uint8_t _reserved;
 
     // Keep checksum at the end of the struct
     uint32_t checksum;
 } config_t;
 
+
+typedef struct {
+    input_state_t held; // Held right now, before remapping
+    input_state_t sent; // What our computer thinks is held
+    keymap_state_t engine;
+    volatile bool keymap_changed; // The engine has to start over before using it
+
+    int16_t x, y;       // Last position sent to our computer
+    bool position_known;
+
+    uint8_t wheel_held;      // Bitmask of WHEEL_* directions in use, they are released on their own
+    uint32_t wheel_until[2]; // ... at this time, vertical and horizontal
+    uint8_t wheel_sent;      // Directions we are scrolling to because of a remap
+    uint32_t wheel_next;     // ... and when to do it again
+
+    input_state_t seen;      // Last state, to know if there is something new to capture
+    volatile bool capturing; // The config page is waiting for a combination
+    bool captured;           // ... and there is something held already
+    volatile uint32_t capture_start;
+} remap_state_t;
+
+/* Permission for the config page when we are not in config mode, see access.c */
+typedef struct {
+    volatile bool open;    // Somebody agreed
+    bool waiting;          // The page asked, waiting for the keys
+    bool held;             // They are held...
+    bool unsaved;          // The page changed something and didn't save it
+    uint32_t held_since;   // ... since then
+    uint32_t requested_at;
+    uint32_t last_used;
+} access_state_t;
 
 /*==============================================================================
  *  Device State
@@ -114,6 +152,19 @@ typedef struct {
     int16_t mouse_buttons; // Store and update the state of mouse buttons
 
     config_t config;       // Device configuration, loaded from flash or defaults used
+
+    uint8_t block_staging[CONFIG_BLOCK_SIZE];    // Block being received, not validated yet
+    layout_t profiles[LAYOUT_PROFILES];   // All of them, see profiles.c
+    uint8_t profiles_stored;              // Bitmask, which ones have something
+    layout_t layout;                      // Copy of the one in use, if layout_active is set
+    uint8_t current_monitor[NUM_SCREENS]; // Monitor the cursor is on, for each output
+    volatile bool layout_active;          // True if we have a valid layout
+
+    keymap_t keymap;                      // Key remaps, used if keymap_active is set
+    volatile bool keymap_active;          // True if we have a valid keymap
+    remap_state_t remap;
+    access_state_t access;
+
     queue_t hid_queue_out; // Queue that stores outgoing hid messages
     queue_t kbd_queue;     // Queue that stores keyboard reports
     queue_t mouse_queue;   // Queue that stores mouse reports
@@ -131,6 +182,7 @@ typedef struct {
     /* Firmware */
     fw_upgrade_state_t fw;           // State of the firmware upgrader
     firmware_metadata_t _running_fw; // RAM copy of running fw metadata
+    uint32_t fw_served_at;           // When did the other board last ask for our firmware, 0 = never
     bool reboot_requested;           // If set, stop updating watchdog
     uint64_t config_mode_timer;      // Counts how long are we to remain in config mode
 
@@ -148,6 +200,8 @@ typedef struct {
     bool relative_mouse;     // True when relative mouse mode is used
     bool gaming_mode;        // True when gaming mode is on (relative passthru + lock)
     bool config_mode_active; // True when config mode is active
+    bool has_keyboard;       // While the config page is in use, true if the keyboard is on this board
+    bool config_page_seen;   // True once the config page has sent us something
     bool digitizer_active;   // True when digitizer Win/Mac workaround is active
 
     /* Onboard LED blinky (provide feedback when e.g. mouse connected) */

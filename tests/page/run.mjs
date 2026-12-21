@@ -1,0 +1,490 @@
+/* Runs webconfig/config.htm in a headless Chrome, with two simulated boards.
+   CHROME: path of the browser. SHOTS: folder for screenshots, none if missing. */
+import {spawn} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = process.argv[2], SHOTS = process.env.SHOTS;
+const page = pathToFileURL(path.resolve(HERE, '../../webconfig/config.htm')).href;
+const CHROME = process.env.CHROME ||
+    (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'deskhopper-'));
+const png = (name, r) => {
+  if (SHOTS) fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+};
+const ch = spawn(
+    CHROME,
+    [
+      '--headless=new', ...(process.env.CI ? ['--no-sandbox'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+      '--no-first-run', '--screen-info={0,0 1512x982 label=Built-in}{-2048,-98 2048x1152 label=LS28AG700N}',
+      '--window-size=1300,1000', 'about:blank'
+    ],
+    {stdio: ['ignore', 'ignore', 'pipe']});
+const base = await new Promise((ok, no) => {
+  let s = '';
+  ch.stderr.on('data', d => {
+    s += d;
+    const m = s.match(/ws:\/\/([^/]+)\//);
+    if (m) ok(m[1]);
+  });
+  setTimeout(() => no(Error(s)), 15000);
+});
+const tab = (await (await fetch(`http://${base}/json/list`)).json()).find(t => t.type === 'page');
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0;
+const P = {}, errs = [];
+ws.onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.id) {
+    P[m.id](m);
+  } else if (m.method === 'Runtime.exceptionThrown')
+    errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+};
+const cmd = (method, params = {}) => new Promise(r => {
+  P[++id] = r;
+  ws.send(JSON.stringify({id, method, params}));
+});
+const ev = async x => {
+  const r = await cmd('Runtime.evaluate', {expression: x, awaitPromise: true, returnByValue: true});
+  if (r.result.exceptionDetails) throw Error(x + ' => ' + (r.result.exceptionDetails.exception?.description));
+  return r.result.result.value;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let fails = 0;
+const ck = (c, t) => {
+  console.log(c ? 'ok   ' : 'FALLA', t);
+  fails += !c;
+};
+const shot = async n => {
+  const r = await cmd(
+      'Page.captureScreenshot',
+      {format: 'png', captureBeyondViewport: true, clip: {x: 0, y: 0, width: 1300, height: 1250, scale: .8}});
+  png(n, r);
+};
+try {
+  await cmd('Page.enable');
+  await cmd('Runtime.enable');
+  await cmd('Page.addScriptToEvaluateOnNewDocument', {source: fs.readFileSync(path.join(HERE, 'mock.js'), 'utf8')});
+  await cmd('Page.navigate', {url: page});
+  await sleep(1500);
+  ck(await ev(`!!document.getElementById('desk')`), 'la pagina comprimida se abre');
+  ck(await ev(
+         `el('deviceName').textContent+'|'+el('connection').textContent+'|'+document.querySelector('[data-output="0"]').textContent`) ===
+         'Config|Not connected|Output A',
+     'cabecera sin conectar');
+  await shot('0-sin-conectar');
+  await ev(`el('connectButton').click()`);
+  await sleep(1800);
+  ck(await ev(`displays.map(d=>d.name).join()`) === 'A1,B1,B2',
+     'sin disposicion guardada parte de los ajustes: ' + await ev(`displays.map(d=>d.name).join()`));
+  ck(await ev(
+         `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
+         'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
+     'cabecera conectada: ' + await ev(`document.title`));
+  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.83.1',
+     'version: ' + await ev(`document.querySelector('[data-fw-ver]').value`));
+  await shot('1-inicio');
+  ck(await ev(`tabs.map(t=>t.textContent).join()+'|'+(el('panelOutputs').offsetHeight>0)+'|'+el('panelLayouts').offsetHeight`) === 'Outputs,Layouts,Remaps,Device|true|0', 'empieza en Outputs');
+  await ev(`el('tabLayouts').click()`);
+  const vis = async () => await ev(
+      `(()=>{const t=tabs.find(t=>t.getAttribute('aria-selected')==='true');selectTab(el('tabOutputs'));const v=[11,17,14,15,12,16,18,19,20,21,22].filter(k=>document.querySelector('[data-key="'+k+'"]').closest('.field').offsetHeight>0).join();selectTab(t);return v})()`);
+  ck(await vis() === '11,17,14,15,12,16,18,19', 'sin disposicion se ven todas menos el salvapantallas: ' + await vis());
+  // escritorio del usuario
+  await ev(
+      `(()=>{const mk=(name,out,inch,w,h,main,fixed)=>{const d=newDisplay(name,out);d.osW=w;d.osH=h;resize(d,inch);Object.assign(d,{main,fixed});return d;};
+  const dell=mk('DELL',0,23.8,1920,1080,true,null),arz=mk('Arzopa',0,14,1440,960,false,[448,1080]),sam=mk('Samsung',1,28,2048,1152,false,[-2048,-98]),mb=mk('MacBook',1,14.2,1512,982,true,null);
+  arz.x=172;arz.y=dell.h;sam.x=dell.w;sam.y=dell.h-sam.h;mb.x=sam.x+sam.w;mb.y=dell.h-mb.h;displays=[dell,arz,sam,mb];selected=arz;renderLayout();})()`);
+  console.log(
+      '   SO:',
+      await ev(`[0,1].flatMap(o=>[...osArrangement(o)].map(([d,p])=>d.name+' '+[p.x,p.y,p.w,p.h].join(','))).join(' | ')`));
+  ck(!(await ev(`checkLayout().errors.length`)), 'sin errores: ' + JSON.stringify(await ev(`checkLayout()`)));
+  await shot('2-escritorio');
+  await ev(`saveLayout(displays)`);
+  ck((await ev(`el('layoutStatus').textContent`)).startsWith('Saved on both'), await ev(`el('layoutStatus').textContent`));
+  ck(await vis() === '12,16,18,19', 'con disposicion desaparecen las cuatro: ' + await vis());
+  await ev(
+      `(()=>{const s=document.querySelector('[data-key="19"]');s.value=2;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));const r=document.querySelector('[data-key="42"]');r.value=24;r.dispatchEvent(new Event('input',{bubbles:true}));r.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await sleep(200);
+  await ev(`document.querySelector('[data-save-settings]').click()`);
+  await sleep(200);
+  ck(await vis() === '12,16,18,19,20,21,22', 'al activar el salvapantallas salen sus opciones: ' + await vis());
+  ck(await ev(
+         `[__set[0][42],__set[0][43],__set[1][42],__set[1][43],__set[0][12],__set[0][19],document.querySelectorAll('.output output')[1].value].join()`) ===
+         '24,43,24,43,,2,24',
+     'la velocidad cambia los dos ejes en las dos placas: ' + await ev(`JSON.stringify(__set)`));
+  await ev(`el('tabOutputs').click()`);
+  ck(await ev(`el('panelLayouts').offsetHeight===0&&!el('panelOutputs').contains(el('layoutSave'))&&!el('panelLayouts').querySelector('[data-save-settings]')&&el('panelOutputs').querySelectorAll('[data-save-settings]').length===1`),
+     'Layouts y Outputs, cada uno con su guardar');
+  await sleep(150);
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('7b-opciones', r);
+  }
+  await ev(`el('settingsMouse').scrollIntoView()`);
+  await sleep(150);
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('7c-raton', r);
+  }
+  await ev(`el('tabLayouts').click();scrollTo(0,0)`);
+  ck(await ev(`__bad`) === 0, 'mensajes bien formados: ' + await ev(`__sent`));
+  fs.writeFileSync(path.join(OUT, 'layout.bin'), Buffer.from(await ev(`Array.from(__boards[1].cur[0])`)));
+  const before = await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`);
+  await ev(`displays=[];deviceValues[88]=1;readLayout()`);
+  ck(await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`) === before, 'leer devuelve lo guardado');
+  // arrastrar con el raton de verdad
+  const at = async n =>
+      JSON.parse(await ev(`(()=>{const g=[...document.querySelectorAll('#desk g')][displays.findIndex(d=>d.name==='${
+          n}')].getBoundingClientRect();return JSON.stringify([g.x+g.width/2,g.y+g.height/2])})()`));
+  let [x, y] = await at('MacBook');
+  const m = (type, x, y) => cmd('Input.dispatchMouseEvent', {type, x, y, button: 'left', buttons: 1, clickCount: 1});
+  const y0 = await ev(`displays[3].y`);
+  await m('mousePressed', x, y);
+  for (let i = 1; i <= 10; i++) await m('mouseMoved', x + 1, y - 6 * i);
+  await m('mouseReleased', x + 1, y - 60);
+  ck(await ev(`displays[3].y`) < y0 && await ev(`displays[3].x===displays[2].x+displays[2].w`),
+     'arrastrar mueve y ajusta al borde');
+  ck(await ev(`selected.name`) === 'MacBook', 'queda seleccionado');
+  // errores
+  await ev(`displays[3].x+=300;displays[3].y=2000;renderLayout()`);
+  ck(await ev(`el('layoutSave').disabled`), 'separado: no deja guardar: ' + await ev(`checkLayout().errors.join(' ')`));
+  await ev(`readLayout()`);
+  await ev(`document.querySelector('[data-key="46"]').value=3;renderChecks()`);
+  ck(await ev(`el('layoutSave').disabled`), 'Windows con dos monitores no se puede guardar');
+  await ev(`document.querySelector('[data-key="46"]').value=2;renderChecks()`);
+  await ev(`displays[0].name='Ñandú <b>&amp;';renderLayout()`);
+  await ev(`saveLayout(displays).then(readLayout)`);
+  console.log('   nombre recortado:', await ev(`displays[0].name`));
+  ck(!(await ev(`document.querySelector('#desk b')`)), 'nombre escapado');
+  await ev(`__deaf=true;saveLayout(displays)`);
+  ck((await ev(`el('layoutStatus').textContent`)).includes('Output mouse\'s board did not answer'),
+     'avisa si la otra placa no responde');
+  await ev(`__deaf=false`);
+  await ev(`saveLayout([])`);
+  ck(await ev(`__boards[0].cur[0]===null&&__boards[1].cur[0]===null`), await ev(`el('layoutStatus').textContent`));
+  ck(await vis() === '11,17,14,15,12,16,18,19,20,21,22', 'al quitar la disposicion vuelven: ' + await vis());
+  ck(await ev(`!document.querySelector('details').open`), 'la comprobacion de MacOS sale plegada');
+  await ev(`readLayout()`);
+  await ev(
+      `document.querySelector('details').open=true;selected=displays.find(d=>d.name.startsWith('B2'))||displays[1];renderLayout();document.querySelector('#isAuto').click()`);
+  ck(await ev(`!!selected.fixed&&!document.querySelector('[data-field=osX]').readOnly`), 'se puede fijar la posicion de MacOS');
+  await shot('3-abierto');
+
+  // perfiles
+  {
+    const prof = () => ev(`[...document.querySelectorAll('[data-profile]')].map(b=>(b.getAttribute('aria-pressed')==='true'?'*':'')+b.innerText.replace(/\\s+/g,' ').trim()).join('|')`);
+    const go = p => ev(`document.querySelector('[data-profile="${p - 1}"]').click()`), st = () => ev(`el('layoutStatus').textContent`);
+    const names = () => ev(`displays.map(d=>d.name+d.out).join()`);
+    await ev(`selected=null;displays.forEach(d=>d.fixed=null);displays[0].name='Uno';saveLayout(displays)`);
+    ck(await prof() === '*Profile 1 in use|Profile 2 empty|Profile 3 empty|Profile 4 empty', 'perfiles: ' + await prof());
+    const one = await names();
+    await go(2);
+    ck(await names() === one && (await st()).startsWith('New: this is a copy of profile 1'), 'uno vacio empieza como copia: ' + await st());
+    ck(await ev(`el('layoutReset').disabled&&el('profileUse').hidden`), 'nada que borrar ni que usar todavia');
+    await ev(`displays[0].name='Dos';renderLayout()`);
+    await go(1);
+    ck(await names() === one, 'cambiar el 2 no toca el 1');
+    await go(2);
+    ck((await names()).startsWith('Dos'), 'y el dibujo sin guardar espera');
+    await ev(`el('layoutSave').click()`);
+    await sleep(900);
+    ck((await st()).includes('Left Ctrl + Left Shift + 2') && await ev(`!!__boards[0].cur[2]&&!!__boards[1].cur[2]&&__vals[87]===0`),
+       'guardado en las dos sin usarlo: ' + await st());
+    await shot('13-perfiles');
+    await ev(`el('profileUse').click()`);
+    await sleep(60);
+    ck(await prof() === 'Profile 1|*Profile 2 in use|Profile 3 empty|Profile 4 empty' && await st() === 'In use.', 'usarlo desde la pagina: ' + await prof());
+    await ev(`__use(0)`);
+    await sleep(60);
+    ck((await prof()).startsWith('Profile 1 in use|*Profile 2') && await st() === 'Profile 1 is in use now.', 'el atajo se ve en la pagina');
+    await ev(`readHandler()`);
+    ck(await names() === one, 'al leer abre el que se usa');
+    await go(2);
+    ck((await names()).startsWith('Dos'), 'y el 2 vuelve de la placa');
+    await ev(`el('layoutReset').click()`);
+    ck(await ev(`el('confirmTitle').textContent`) === 'Delete profile 2?', 'borrar un perfil lo pregunta');
+    await ev(`document.querySelector('#confirmDialog [value=yes]').click()`);
+    await sleep(900);
+    ck(await ev(`!__boards[0].cur[2]&&!!__boards[0].cur[0]&&document.body.classList.contains('has-layout')`), 'borra solo ese: ' + await st());
+    await go(1);
+  }
+
+  // restablecer
+  await ev(`saveLayout(displays)`);
+  const dib = await ev(`JSON.stringify(displays)`),
+        sale = v => ev(`document.querySelector('#confirmDialog [value=${v}]').click()`);
+  await ev(`el('layoutReset').click()`);
+  ck(await ev(`el('confirmDialog').open&&document.activeElement.value==='cancel'`),
+     'Reset layout pide confirmacion, con Cancel por defecto');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('5-reset', r);
+  }
+  await sale('cancel');
+  await sleep(400);
+  ck(await ev(`!!__boards[0].cur[0]&&!!__boards[1].cur[0]&&!el('confirmDialog').open`), 'cancelar no toca nada');
+  await ev(`el('layoutReset').click()`);
+  await cmd('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await sleep(400);
+  ck(await ev(`!!__boards[0].cur[0]&&!el('confirmDialog').open`), 'Esc tampoco');
+  await ev(`el('layoutReset').click()`);
+  await sale('yes');
+  await sleep(900);
+  ck(await ev(`!__boards[0].cur[0]&&!__boards[1].cur[0]`) && await ev(`JSON.stringify(displays)`) === dib,
+     'confirmar la borra y conserva el dibujo: ' + await ev(`el('layoutStatus').textContent`));
+  // pestanas
+  ck(await ev(`el('panelRemaps').offsetHeight+el('panelOutputs').offsetHeight`) === 0, 'sigue en Layouts');
+  await shot('6-outputs');
+  await ev(`el('tabOutputs').click();document.querySelector('.column').scrollIntoView()`);
+  await sleep(200);
+  ck(await ev(`Math.round(document.querySelector('.top').getBoundingClientRect().top)`) === 0, 'la cabecera se queda arriba');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('7-ajustes', r);
+  }
+  await ev(`scrollTo(0,0)`);
+  await ev(`el('tabRemaps').click()`);
+  ck(await ev(`el('panelOutputs').offsetHeight===0&&el('panelRemaps').offsetHeight>0`), 'pestana Remaps');
+  // remapeos
+  await sleep(200);
+  const click = async (i, side, what) =>
+            ev(`document.querySelector('.remap[data-i="${i}"] ${side ? `[data-side=${side}] ` : ''}[data-do=${what}]').click()`),
+        press = async (...a) => {
+          await ev(`__press(${a.join()})`);
+          await sleep(15);
+        };
+  const pick = (i, side, v) => ev(`(()=>{const s=document.querySelector('.remap[data-i="${i}"] ${
+      side ? `[data-side=${side}] [data-do=add]` :
+             '[data-do=outputs]'}');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+  const names = () => ev(`remaps.map(r=>comboName(r.from)+' => '+(comboName(r.to)||'nada')+' @'+r.outputs).join(' | ')`);
+  const banner = () => ev(`(()=>{const r=el('captureBanner').getBoundingClientRect();return r.height>0&&r.top===0})()`);
+  ck(!(await banner()), 'sin detectar no hay banner');
+  for (let i = 0; i < 4; i++) await ev(`el('remapAdd').click()`);
+  ck(await ev(`el('remapSave').disabled`), 'remapeo vacio no se guarda');
+  await click(0, 'from', 'capture');
+  ck(await ev(`__cap`) === 1, 'pide la captura al DeskHop');
+  await ev(`el('remaps').scrollIntoView()`);
+  ck(await banner(), 'banner al detectar: ' + await ev(`el('captureBanner').innerText`));
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('6-banner', r);
+  }
+  await press(1, 0);
+  await press(1, 0, 6);
+  await press(0, 0, 6);
+  await press(0, 0);
+  await click(0, 'to', 'capture');
+  await press(8, 0);
+  await press(8, 0, 6);
+  await press(8, 0);
+  await press(0, 0);
+  await click(1, 'from', 'capture');
+  await press(0, 8);
+  await press(0, 0);
+  await pick(1, 'to', 'k104');
+  await pick(1, 'to', 'm3');
+  await pick(1, '', '2');
+  await click(2, 'from', 'capture');
+  await press(1, 0);
+  await press(1, 1);
+  await press(0, 0);
+  await click(2, 'to', 'capture');
+  await press(0, 2);
+  await press(0, 0);
+  await click(3, 'from', 'capture');
+  await press(0, 0, 242);
+  await press(0, 0);
+  ck(await ev(`comboName(remaps[3].from)`) === 'Scroll left', 'captura la rueda inclinada');
+  await click(3, 'from', 'clear');
+  await pick(3, 'from', 'k57');
+  await pick(3, '', '1');
+  ck(await ev(`__cap`) === 0, 'cierra la captura');
+  ck(!(await banner()), 'el banner desaparece');
+  await click(3, 'to', 'capture');
+  await sleep(10500);
+  ck(!(await banner()) && await ev(`__cap`) === 0, 'y a los 10 s se cancela solo');
+  console.log('   ', await names());
+  ck(await names() ===
+         'Left Ctrl + C => Left Cmd/Win + C @3 | Back button => Left Cmd/Win + F13 @2 | Left Ctrl + Left click => Right click @3 | Caps Lock => nada @1',
+     'captura y lista');
+  {
+    const y = await ev(`Math.round(el('remaps').getBoundingClientRect().top+scrollY)`);
+    const r = await cmd(
+        'Page.captureScreenshot',
+        {format: 'png', captureBeyondViewport: true, clip: {x: 0, y, width: 1300, height: 1000, scale: .8}});
+    png('4-remapeos', r);
+  }
+  const rn = await names();
+  await ev(`el('remapSave').click()`);
+  await sleep(900);
+  ck((await ev(`el('remapStatus').textContent`)).startsWith('Saved'), 'remapeos: ' + await ev(`el('remapStatus').textContent`));
+  fs.writeFileSync(path.join(OUT, 'keymap.bin'), Buffer.from(await ev(`Array.from(__boards[1].cur[1])`)));
+  await ev(`window.__r=remaps`);
+  {
+    const p = JSON.parse(await ev(
+        `(()=>{const e=document.querySelector('.remap [data-do=remove] svg');e.scrollIntoView({block:'center'});const b=e.getBoundingClientRect();return JSON.stringify([b.x+b.width/2,b.y+b.height/2])})()`));
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await cmd('Input.dispatchMouseEvent', {type, x: p[0], y: p[1], button: 'left', clickCount: 1});
+  }
+  ck(await ev(`remaps.length===__r.length-1&&remaps[0]===__r[1]`), 'el icono quita su remapeo');
+  await ev(`remaps=__r;renderRemaps()`);
+  await cmd('Emulation.setDeviceMetricsOverride', {width: 1700, height: 900, deviceScaleFactor: 1, mobile: false});
+  ck(await ev(
+         `(()=>{const c=[...document.querySelectorAll('.container')].map(e=>e.getBoundingClientRect());return c.length===2&&c.every(r=>r.width===1200&&r.x===c[0].x)&&document.querySelector('.top').offsetWidth===document.documentElement.clientWidth})()`),
+     'contenedores de 1200 alineados');
+  await ev(`el('tabLayouts').click();scrollTo(0,900)`);
+  await sleep(200);
+  ck(await ev(
+         `(()=>{const v=b=>{const r=el(b).getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el(b)};const g=document.querySelector('#panelLayouts .save-bar').getBoundingClientRect().top-document.querySelector('.top').getBoundingClientRect().bottom;return v('layoutSave')&&v('layoutSave')&&Math.abs(g)<1.5})()`),
+     'guardar siempre a la vista al bajar');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('8-ancho', r);
+  }
+  await cmd('Emulation.setDeviceMetricsOverride', {width: 500, height: 900, deviceScaleFactor: 1, mobile: false});
+  ck(await ev(`document.documentElement.scrollWidth<=innerWidth`), 'estrecho: sin desbordar');
+  await ev(`scrollTo(0,900)`);
+  await sleep(200);
+  ck(await ev(
+         `Math.abs(document.querySelector('#panelLayouts .save-bar').getBoundingClientRect().top-document.querySelector('.top').getBoundingClientRect().bottom)<1.5`),
+     'estrecho: la barra sigue bajo la cabecera');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('9-estrecho', r);
+  }
+  await ev(`el('tabRemaps').click();scrollTo(0,0)`);
+  await cmd('Emulation.clearDeviceMetricsOverride');
+  await ev(`remaps=[];readRemaps()`);
+  ck(await names() === rn, 'leer devuelve los remapeos');
+  ck(await ev(`__boards[0].cur[0]===null`), 'no toca la disposicion');
+  await click(0, 'to', 'capture');
+  await press(0, 0, 4, 5, 6, 7);
+  await press(0, 0);
+  ck((await ev(`el('remapStatus').textContent`)).startsWith('Up to 3'), 'mas de 3 teclas: avisa');
+  await ev(`remaps.push({from:{mods:1,buttons:0,keys:[6]},to:emptyCombo(),outputs:1});renderRemaps()`);
+  ck(await ev(`el('remapSave').disabled`), 'repetido: ' + await ev(`el('remapWarnings').textContent`));
+  await ev(
+      `remaps=[{from:{mods:1,buttons:0,keys:[57]},to:{mods:0,buttons:0,keys:[4]},outputs:3},{from:{mods:0,buttons:1,keys:[]},to:emptyCombo(),outputs:3}];renderRemaps()`);
+  console.log('    avisos:', await ev(`el('remapWarnings').textContent`));
+  ck(!(await ev(`el('remapSave').disabled`)), 'avisa sin bloquear');
+  // deteccion, con la pagina abierta en el otro ordenador
+  await ev(`__me=1;readHandler()`);
+  await sleep(300);
+  ck(await ev(`document.title+'|'+outName(0)+'|'+outName(1)`) === 'DeskHopper mouse|Output keyboard|Output mouse',
+     'en el otro ordenador: ' + await ev(`document.title`));
+  ck(await ev(
+         `[...document.querySelectorAll('.column')].map(c=>[...c.querySelectorAll('h3')].map(h=>h.textContent).join()).join('|')`) ===
+         'Output keyboard,Keyboard|Output mouse,Mouse',
+     'cada uno bajo su salida');
+  await ev(`deviceValues[85]=1;showDevice()`);
+  ck(await ev(
+         `[...document.querySelectorAll('.column')].map(c=>[...c.querySelectorAll('h3')].map(h=>h.textContent).join()).join('|')`) ===
+         'Output mouse,Mouse|Output keyboard,Keyboard',
+     'y se cambian si el teclado esta en la B');
+  await ev(`readHandler()`);
+  await sleep(300);
+  await ev(`el('tabDevice').click()`);
+  await sleep(100);
+  ck(await ev(
+         `el('panelDevice').offsetHeight>0&&el('panelOutputs').offsetHeight===0&&document.querySelector('[data-fw-ver]').closest('#panelDevice')!==null`),
+     'pestana Device');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('10-device', r);
+  }
+  await ev(`el('tabLayouts').click()`);
+  const {origin} = {origin: 'file://'};
+  await cmd('Browser.grantPermissions', {permissions: ['windowManagement']});
+  const show = () => ev(
+      `displays.map(d=>[d.name,'AB'[d.out],d.osW+'x'+d.osH,'so',osArrangement(d.out).get(d).x,osArrangement(d.out).get(d).y,'mesa',d.x,d.y,d.w,d.h,d.main?'principal':''].join(' ')).join(' | ')`);
+  await ev(`readLayout()`);
+  await cmd('Runtime.evaluate', {expression: `detectDisplays()`, userGesture: true, awaitPromise: true});
+  console.log('   ', await ev(`el('layoutStatus').textContent`), '\n   ', await show());
+  ck(await ev(`displays.filter(d=>d.out===1).length===2&&!checkLayout().errors.length`),
+     'deteccion en el otro ordenador: ' + await ev(`checkLayout().errors.join(' ')`));
+  await ev(`(()=>{const s=displays.find(d=>d.osW===2048);s.name='Samsung';resize(s,28);s.x+=5;})()`);
+  const w0 = await ev(`JSON.stringify(displays.map(d=>[d.name,d.x,d.y,d.w,d.h]))`);
+  await cmd('Runtime.evaluate', {expression: `detectDisplays()`, userGesture: true, awaitPromise: true});
+  ck(await ev(`JSON.stringify(displays.map(d=>[d.name,d.x,d.y,d.w,d.h]))`) === w0,
+     'detectar de nuevo conserva nombre, tamano y sitio');
+  await ev(`wipeConfigHandler()`);
+  await sale('cancel');
+  await sleep(100);
+  ck(!(await ev(`window.__wiped`)), 'borrar todo pide confirmacion');
+  await ev(`wipeConfigHandler()`);
+  await sale('yes');
+  await sleep(300);
+  ck(await ev(`window.__wiped`) === 2, 'y borra las dos placas');
+  await sleep(900);
+  await ev(`el('exitButton').click()`);
+  await sleep(50);
+  ck(await ev(`window.__reboots`) === 2, 'Exit saca a las dos placas');
+  await ev(`__unplug()`);
+  ck(await ev(`el('connection').textContent+'|'+el('connectButton').hidden+'|'+document.title`) ===
+         'Not connected|false|DeskHopper Config',
+     'al desconectarse lo indica');
+
+  // sin modo configuracion: hay que dar permiso con el teclado
+  const open = () => ev(`el('accessDialog').open`), shown = () => ev(`el('notice').offsetHeight>0?el('notice').textContent:''`);
+  ck(await shown() === '', 'sin avisos con la misma version');
+  await ev(`__none=true;connectHandler()`);
+  ck((await shown()).includes('Left Ctrl + Right Shift + C + O'), 'lista vacia: explica el modo configuracion');
+  await ev(`__none=false;__dev.productId=0xc000;void connectHandler()`);
+  await sleep(500);
+  ck(await open() && await shown() === '' && await ev(`el('connection').textContent`) === 'Not connected' && await ev(`__refused`) === 0,
+     'pide los dos Shift y no manda nada mas');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('11-permiso', r);
+  }
+  await ev(`document.querySelector('#accessDialog [value=cancel]').click()`);
+  await sleep(200);
+  ck(!(await open()) && !(await ev(`__dev.opened`)), 'cancelar desconecta');
+  await ev(`void connectHandler()`);
+  await sleep(500);
+  await ev(`__shifts()`);
+  await sleep(900);
+  ck(!(await open()) && await ev(`el('connection').textContent+'|'+el('exitButton').textContent+'|'+__refused`) ===
+         'Connected|Disconnect|0',
+     'con los dos Shift conecta');
+  await ev(
+      `(()=>{const s=document.querySelector('[data-key="12"]');s.value=30;s.dispatchEvent(new Event('change',{bubbles:true}));displays[0].name='Sin guardar';renderLayout()})()`);
+  await sleep(50);
+  ck(await ev(`__set[0][12]`) === 30, 'el ajuste se prueba en el momento');
+  const n = await ev(`__asked`);
+  await ev(`lastSentAt=0;dispatchEvent(new Event('pointerdown'))`);
+  ck(await ev(`__asked`) === n + 1, 'usar la pagina la mantiene abierta');
+  await ev(`__set[0]={};__expire()`);
+  await sleep(500);
+  ck(await open() && await ev(`el('accessTitle').textContent`) === 'Are you still there?', 'al caducar lo vuelve a pedir');
+  await ev(`__shifts()`);
+  await sleep(300);
+  await ev(`document.querySelector('[data-save-settings]').click()`);
+  await sleep(200);
+  ck(!(await open()) && await ev(`displays[0].name+'|'+__set[0][12]+'|'+__refused`) === 'Sin guardar|30|0',
+     'y no se pierde lo que habia sin guardar');
+  await ev(`__vals[78]=8202;readHandler()`);
+  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.83.1'), 'avisa si la version es otra');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('12-version', r);
+  }
+  const reboots = await ev(`__reboots`);
+  await ev(`el('exitButton').click()`);
+  await sleep(100);
+  ck(await ev(`!__open&&!__dev.opened&&__reboots===${reboots}&&el('connection').textContent==='Not connected'`),
+     'Disconnect cierra el permiso sin reiniciar');
+  ck(!errs.length, 'sin excepciones ' + errs.join(' // '));
+} catch (e) {
+  console.log('EXCEPCION', e.message);
+  fails++;
+}
+console.log(fails, 'fallos');
+ws.close();
+ch.kill();
+await new Promise(r => ch.on('exit', r));
+fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5});
+process.exit(fails ? 1 : 0);

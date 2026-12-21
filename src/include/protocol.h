@@ -36,6 +36,14 @@ enum packet_type_e {
     PROXY_PACKET_MSG     = 23,
     REQUEST_BYTE_MSG     = 24,
     RESPONSE_BYTE_MSG    = 25,
+    SET_BLOCK_MSG        = 26,
+    GET_BLOCK_MSG        = 27,
+    SAVE_BLOCK_MSG       = 28,
+    BLOCK_STATUS_MSG     = 29,
+    CAPTURE_MSG          = 30,
+    CONFIG_MODE_MSG      = 31,
+    ACCESS_MSG           = 32, // Config page: 1 = asks for permission, 0 = leaves. We answer the same way
+    PROFILE_MSG          = 33, // Use that layout profile. The config page gets it back, and a bitmask of all
 };
 
 typedef enum {
@@ -49,6 +57,37 @@ typedef enum {
     INT64 = 7,
     BOOL  = 8
 } type_e;
+
+/*==============================================================================
+ *  Blocks: settings too big for GET_VAL/SET_VAL, transferred in small chunks
+ *
+ *  SET / GET: data[0] = block (2 bits) | chunk (6 bits), data[1..6] = contents
+ *             GET: data[1] = profile (only layouts have several)
+ *  SAVE:      data[0] = block, [1] = profile. Validates what was received, then stores it.
+ *  STATUS:    data[0] = block | profile << 4, [1] = status, [2] = board, [3..6] = checksum in use
+ *             Sent after SAVE, or after GET with chunk = BLOCK_CHUNK_STATUS.
+ *
+ *  CAPTURE:   data[0] = 1 to start, 0 to stop. The answers have an input_state_t each time
+ *             something is pressed or released, until there is nothing left held.
+ *==============================================================================*/
+
+#define BLOCK_LAYOUT       0
+#define BLOCK_KEYMAP       1
+#define BLOCK_COUNT        2
+#define CONFIG_BLOCK_SIZE         252 /* All of them, fits in a flash page */
+#define BLOCK_CHUNK_SIZE   6
+#define BLOCK_CHUNK_MASK   0x3F
+#define BLOCK_CHUNK_STATUS 0x3F
+#define BLOCK_ID(x)        ((x) >> 6)
+
+enum block_status_e {
+    BLOCK_OK           = 0,
+    BLOCK_EMPTY        = 1, // Nothing stored, or nothing in it
+    BLOCK_BAD_HEADER   = 2,
+    BLOCK_BAD_CHECKSUM = 3,
+    BLOCK_BAD_CONTENTS = 4,
+    BLOCK_BUSY         = 5, // Copying firmware, the flash can't be used for anything else
+};
 
 /*==============================================================================
  *  API Request Data Structure, defines offset within struct, length, type,
