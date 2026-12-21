@@ -100,7 +100,7 @@ function checkLayout() {
     if (!mine.length) errors.push(`${outName(o)} has no displays.`);
     if (mine.length > LAYOUT.maxPerOutput) errors.push(`${outName(o)} has more than ${LAYOUT.maxPerOutput} displays.`);
     if (mine.length > 1 && osValue(o) !== OS_MACOS)
-      errors.push(`${outName(o)} has several displays, which only works with MacOS for now. Set its Operating System below.`);
+      errors.push(`${outName(o)} has several displays, which only works with MacOS for now. Set its Operating System in the Outputs tab.`);
 
     const seen = new Set(mine.slice(0, 1)), queue = [...seen];
     while (queue.length) {
@@ -195,7 +195,7 @@ function openProfile(p) {
 
   if (isStored(p)) showStatus('layoutStatus', p === profileInUse ? 'In use.' : `Not in use now: press ${profileKeys(p)}.`);
   else if (profilesStored) showStatus('layoutStatus', 'Not saved yet.');
-  else showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings below.');
+  else showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings in Outputs.');
 
   if (from >= 0 && !drafts[p] && profilesStored)
     showStatus('layoutStatus', `New: this is a copy of profile ${from + 1}. Change what is different and save.`);
@@ -226,7 +226,7 @@ function handleProfileReport(data) {
 }
 
 function renderProfiles() {
-  /* The layout replaces some of the settings below */
+  /* The layout replaces some of the settings in Outputs */
   document.body.classList.toggle('has-layout', profilesStored > 0);
 
   for (const button of el('profiles').querySelectorAll('[data-profile]')) {
@@ -490,11 +490,11 @@ el('layoutReset').addEventListener('click', () => {
 
   askFirst('Reset the layout?', [
     'The layout is deleted from both boards, right away.',
-    'The cursor goes back to crossing only sideways, following “Screen Count” and “Screen Position”, which show up again below. Displays above or below others won\'t be reachable.',
+    'The cursor goes back to crossing only sideways, following “Screen Count” and “Screen Position”, which show up again in Outputs. Displays above or below others won\'t be reachable.',
     'Key remaps and all other settings stay as they are.',
     'Your drawing stays here until you close or reload this page. “Save layout” puts it back.',
   ], 'Reset layout', () => saveLayout([]));
 });
 
-/* Changing the operating system below affects what can be saved */
+/* Changing the operating system in Outputs affects what can be saved */
 for (const key of [16, 46]) document.querySelector(`[data-key="${key}"]`).addEventListener('change', renderChecks);

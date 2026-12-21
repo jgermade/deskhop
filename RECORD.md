@@ -373,3 +373,11 @@ Compilada, sin instalar.
 - Borrar el perfil en uso pasa al primero que quede.
 - Página: un perfil vacío empieza como copia del que se estaba viendo; los dibujos sin guardar se conservan al cambiar de perfil.
 - **Ducky One 2 SF** (USB `0416:0123`): según las fichas 1668 y 2353 de OpenRGB, solo expone interfaces de teclado, ratón y multimedia, y el fabricante no tiene programa. Los proyectos que controlan el color por tecla son para el One 2 RGB (`04d9:0348`), con otro controlador. La placa sí puede encender y apagar las luces de bloqueo.
+
+La 0.83.0 está en la placa del teclado desde el 21-12-2026 a las 16:40; falta confirmar la del ratón y probar los perfiles con el switch.
+
+### 0.83.1: Layouts en su pestaña
+
+Compilada, sin instalar. Pestañas **Outputs, Layouts, Remaps y Device**, cada una con su botón de guardar (pedido por el usuario).
+
+Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro de la 0.81.4: cabecera oscura, tarjetas blancas, naranja `#D85A33` para la salida del teclado y verde azulado `#247B88` para la del ratón. La liebre nueva está calcada de su imagen (`site/logo.svg` e `icon.svg`, que sirven para fondo claro y oscuro).

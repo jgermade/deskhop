@@ -84,11 +84,13 @@ try {
          `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
          'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
      'cabecera conectada: ' + await ev(`document.title`));
-  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.83.0',
+  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.83.1',
      'version: ' + await ev(`document.querySelector('[data-fw-ver]').value`));
   await shot('1-inicio');
+  ck(await ev(`tabs.map(t=>t.textContent).join()+'|'+(el('panelOutputs').offsetHeight>0)+'|'+el('panelLayouts').offsetHeight`) === 'Outputs,Layouts,Remaps,Device|true|0', 'empieza en Outputs');
+  await ev(`el('tabLayouts').click()`);
   const vis = async () => await ev(
-      `[11,17,14,15,12,16,18,19,20,21,22].filter(k=>document.querySelector('[data-key="'+k+'"]').closest('.field').offsetHeight>0).join()`);
+      `(()=>{const t=tabs.find(t=>t.getAttribute('aria-selected')==='true');selectTab(el('tabOutputs'));const v=[11,17,14,15,12,16,18,19,20,21,22].filter(k=>document.querySelector('[data-key="'+k+'"]').closest('.field').offsetHeight>0).join();selectTab(t);return v})()`);
   ck(await vis() === '11,17,14,15,12,16,18,19', 'sin disposicion se ven todas menos el salvapantallas: ' + await vis());
   // escritorio del usuario
   await ev(
@@ -113,7 +115,9 @@ try {
          `[__set[0][42],__set[0][43],__set[1][42],__set[1][43],__set[0][12],__set[0][19],document.querySelectorAll('.output output')[1].value].join()`) ===
          '24,43,24,43,,2,24',
      'la velocidad cambia los dos ejes en las dos placas: ' + await ev(`JSON.stringify(__set)`));
-  await ev(`document.querySelector('.two-columns').scrollIntoView()`);
+  await ev(`el('tabOutputs').click()`);
+  ck(await ev(`el('panelLayouts').offsetHeight===0&&!el('panelOutputs').contains(el('layoutSave'))&&!el('panelLayouts').querySelector('[data-save-settings]')&&el('panelOutputs').querySelectorAll('[data-save-settings]').length===1`),
+     'Layouts y Outputs, cada uno con su guardar');
   await sleep(150);
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
@@ -125,7 +129,7 @@ try {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('7c-raton', r);
   }
-  await ev(`scrollTo(0,0)`);
+  await ev(`el('tabLayouts').click();scrollTo(0,0)`);
   ck(await ev(`__bad`) === 0, 'mensajes bien formados: ' + await ev(`__sent`));
   fs.writeFileSync(path.join(OUT, 'layout.bin'), Buffer.from(await ev(`Array.from(__boards[1].cur[0])`)));
   const before = await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`);
@@ -232,9 +236,9 @@ try {
   ck(await ev(`!__boards[0].cur[0]&&!__boards[1].cur[0]`) && await ev(`JSON.stringify(displays)`) === dib,
      'confirmar la borra y conserva el dibujo: ' + await ev(`el('layoutStatus').textContent`));
   // pestanas
-  ck(await ev(`el('panelRemaps').offsetHeight`) === 0, 'empieza en Outputs');
+  ck(await ev(`el('panelRemaps').offsetHeight+el('panelOutputs').offsetHeight`) === 0, 'sigue en Layouts');
   await shot('6-outputs');
-  await ev(`document.querySelector('.two-columns').scrollIntoView()`);
+  await ev(`el('tabOutputs').click();document.querySelector('.column').scrollIntoView()`);
   await sleep(200);
   ck(await ev(`Math.round(document.querySelector('.top').getBoundingClientRect().top)`) === 0, 'la cabecera se queda arriba');
   {
@@ -331,10 +335,10 @@ try {
   ck(await ev(
          `(()=>{const c=[...document.querySelectorAll('.container')].map(e=>e.getBoundingClientRect());return c.length===2&&c.every(r=>r.width===1200&&r.x===c[0].x)&&document.querySelector('.top').offsetWidth===document.documentElement.clientWidth})()`),
      'contenedores de 1200 alineados');
-  await ev(`el('tabOutputs').click();scrollTo(0,900)`);
+  await ev(`el('tabLayouts').click();scrollTo(0,900)`);
   await sleep(200);
   ck(await ev(
-         `(()=>{const v=b=>{const r=el(b).getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el(b)};const g=document.querySelector('.save-bar').getBoundingClientRect().top-document.querySelector('.top').getBoundingClientRect().bottom;return v('layoutSave')&&v('layoutSave')&&Math.abs(g)<1.5})()`),
+         `(()=>{const v=b=>{const r=el(b).getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el(b)};const g=document.querySelector('#panelLayouts .save-bar').getBoundingClientRect().top-document.querySelector('.top').getBoundingClientRect().bottom;return v('layoutSave')&&v('layoutSave')&&Math.abs(g)<1.5})()`),
      'guardar siempre a la vista al bajar');
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
@@ -345,7 +349,7 @@ try {
   await ev(`scrollTo(0,900)`);
   await sleep(200);
   ck(await ev(
-         `Math.abs(document.querySelector('.save-bar').getBoundingClientRect().top-document.querySelector('.top').getBoundingClientRect().bottom)<1.5`),
+         `Math.abs(document.querySelector('#panelLayouts .save-bar').getBoundingClientRect().top-document.querySelector('.top').getBoundingClientRect().bottom)<1.5`),
      'estrecho: la barra sigue bajo la cabecera');
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
@@ -391,7 +395,7 @@ try {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('10-device', r);
   }
-  await ev(`el('tabOutputs').click()`);
+  await ev(`el('tabLayouts').click()`);
   const {origin} = {origin: 'file://'};
   await cmd('Browser.grantPermissions', {permissions: ['windowManagement']});
   const show = () => ev(
@@ -463,7 +467,7 @@ try {
   ck(!(await open()) && await ev(`displays[0].name+'|'+__set[0][12]+'|'+__refused`) === 'Sin guardar|30|0',
      'y no se pierde lo que habia sin guardar');
   await ev(`__vals[78]=8202;readHandler()`);
-  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.83.0'), 'avisa si la version es otra');
+  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.83.1'), 'avisa si la version es otra');
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('12-version', r);

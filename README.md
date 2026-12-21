@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/logo.svg">
-  <img src="site/logo-light.svg" alt="" width="160">
-</picture>
+<img src="site/logo.svg" alt="" width="180">
 
 # DeskHopper
 

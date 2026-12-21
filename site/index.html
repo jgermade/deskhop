@@ -7,37 +7,37 @@
 <meta name="description" content="Open source firmware that shares a keyboard and mouse between two computers, and lets the cursor cross between all their displays.">
 <link rel="icon" href="icon.svg">
 <style>
-:root { color-scheme: dark; --bg: #0a0f24; --surface: #141b33; --raised: #1f2948; --line: #2d3959; --ink: #eef3fb; --muted: #a3b2cd; --cyan: #00e5ff; --green: #39ff14; --brand: linear-gradient(90deg, var(--cyan), var(--green)); }
+:root { color-scheme: light; --bg: #eceef2; --surface: #fff; --raised: #fff; --line: #ccd2da; --ink: #242a33; --muted: #566170; --orange: #d85a33; --teal: #247b88; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--bg); font: 1.0625rem/1.6 system-ui, sans-serif; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem; }
-a { color: var(--cyan); }
+a { color: #1c6571; }
 h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
 h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); letter-spacing: -.02em; }
 h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
 h3 { font-size: 1.15rem; }
 p { max-width: 65ch; margin: .75rem 0 0; }
-header { background: var(--surface); border-bottom: 1px solid var(--line); }
+header { background: #20262e; color: #f1f3f6; }
 header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: .8rem; }
 header nav { display: flex; gap: 1.5rem; }
-header nav a { color: var(--muted); text-decoration: none; }
-header nav a:hover { color: var(--ink); }
+header nav a { color: #b3bcc8; text-decoration: none; }
+header nav a:hover { color: #fff; }
 .name { display: flex; align-items: center; gap: .7rem; font-size: 1.4rem; font-weight: 700; }
 .name img { height: 2.6rem; }
-.name span span { background: var(--brand); background-clip: text; color: transparent; }
+.name span span { color: #f0714a; }
 .hero { padding: 4rem 0 3rem; border-bottom: 1px solid var(--line); }
 .hero p { font-size: 1.2rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 1.75rem; }
-.button { padding: .7rem 1.3rem; border-radius: 7px; background: var(--brand); color: #06101c; font-weight: 600; text-decoration: none; }
-.button:hover { filter: brightness(1.12); }
-a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.button { padding: .7rem 1.3rem; border-radius: 7px; background: #c14a24; color: #fff; font-weight: 600; text-decoration: none; }
+.button:hover { background: #a83d1b; }
+a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 .desk { display: block; width: 100%; max-height: 480px; margin-top: 2.5rem; }
-.desk .k { fill: #193b30; stroke: var(--green); }
-.desk .m { fill: #113850; stroke: var(--cyan); }
+.desk .k { fill: #f9e6df; stroke: var(--orange); }
+.desk .m { fill: #dcebed; stroke: var(--teal); }
 .desk rect { stroke-width: 4; }
 .desk text { font: 600 24px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
 .desk .path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 3 11; stroke-linecap: round; opacity: .6; }
-.desk .cursor { fill: #fff; stroke: var(--bg); stroke-width: 2.5; offset-path: path("M260 90 L260 390 L420 390 L420 200 L760 150 L1270 230"); offset-rotate: 0deg; offset-distance: 100%; animation: cross 9s ease-in-out infinite alternate; }
+.desk .cursor { fill: var(--ink); stroke: #fff; stroke-width: 2.5; offset-path: path("M260 90 L260 390 L420 390 L420 200 L760 150 L1270 230"); offset-rotate: 0deg; offset-distance: 100%; animation: cross 9s ease-in-out infinite alternate; }
 @keyframes cross { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @media (prefers-reduced-motion: reduce) { .desk .cursor { animation: none; } }
 section.wrap { padding-block: 4rem 0; }
@@ -57,7 +57,7 @@ footer { margin-top: 4rem; padding: 2rem 0 3rem; border-top: 1px solid var(--lin
 <body>
 
 <header><div class="wrap">
-  <div class="name"><img src="logo.svg" alt=""><span>Desk<span>Hopper</span></span></div>
+  <div class="name"><img src="icon.svg" alt=""><span>Desk<span>Hopper</span></span></div>
   <nav>
     <a href="#install">Install</a>
     <a href="config/">Configure</a>

@@ -1,11 +1,6 @@
 {# templates/layout.html: display layout editor, see layout.js #}
 
 <section class="card layout online" id="layout">
-  <div class="card-head">
-    <h3>Display layout</h3>
-    <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
-  </div>
-
   <div class="toolbar" id="profiles" hidden>
     {% for i in range(4) %}
     <button type="button" class="button" data-profile="{{ i }}">Profile {{ i + 1 }} <small></small></button>
@@ -15,6 +10,7 @@
   </div>
 
   <svg id="desk" tabindex="0"></svg>
+  <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
 
   <div id="layoutWarnings"></div>
 
