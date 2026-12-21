@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.6)
 ## Define e.g. 0.81.2 as major 0, minor 81 and patch 2. Minor and patch go up to 99.
 ## A board only copies the firmware from the other one if this is higher than its own.
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 84)
+set(VERSION_MINOR 85)
 set(VERSION_PATCH 0)
 
 ## Release Type Selection
