@@ -1,36 +1,18 @@
 /* ============================================================================
  *  Display layout editor. Desk positions and sizes are in mm, x to the right, y down.
- *  Has to match src/include/layout.h and the "Blocks" section of src/include/protocol.h
+ *  Has to match src/include/layout.h
  * ==========================================================================*/
 const LAYOUT = {
-  magic: 0x54554F4C, version: 1, size: 252, header: 8, entry: 30, nameLen: 12,
-  maxDisplays: 8, maxPerOutput: 4, flagMain: 1, flagFixed: 2, chunk: 6, statusChunk: 0x3f,
+  magic: 0x54554F4C, header: 8, entry: 30, nameLen: 12, maxDisplays: 8, maxPerOutput: 4, flagMain: 1, flagFixed: 2,
 };
-const blockMsg = { set: 26, get: 27, save: 28, status: 29 };
-const layoutErrors = { 2: 'bad header', 3: 'bad checksum', 4: 'a display is not valid' };
 const TOUCH = 6;       /* mm, same as DESK_TOLERANCE in the firmware */
 const SNAP = 30;       /* mm */
 const OS_MACOS = 2;
 
 let displays = [];     /* {name, x, y, w, h, osW, osH, out, main, fixed: [x, y] or null} */
 let selected = null, drag = null, deskView = null;
-let layoutChunks = null, layoutReplies = {};
 
-const el = id => document.getElementById(id);
-const escapeHtml = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const outName = o => `Output ${'AB'[o]}`;
 const osValue = o => Number(document.querySelector(`[data-key="${o ? 46 : 16}"]`).value);
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-function crc32(bytes) {
-  let crc = ~0;
-  for (const b of bytes) {
-    crc ^= b;
-    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
-  }
-  return ~crc >>> 0;
-}
-
 const diagonal = d => Math.round(Math.hypot(d.w, d.h) / 2.54) / 10;
 
 function resize(d, inches) {
@@ -143,10 +125,7 @@ function checkLayout() {
 /* --------------------------------------------------------- Device format */
 
 function encodeLayout(list) {
-  const bytes = new Uint8Array(LAYOUT.size), view = new DataView(bytes.buffer);
-  view.setUint32(0, LAYOUT.magic, true);
-  bytes[4] = LAYOUT.version;
-  bytes[5] = list.length;
+  const bytes = newBlock(LAYOUT.magic, list.length), view = new DataView(bytes.buffer);
 
   const pos = new Map([...osArrangement(0), ...osArrangement(1)]);
   list.forEach((d, i) => {
@@ -159,14 +138,12 @@ function encodeLayout(list) {
     while (encoded.length > LAYOUT.nameLen) encoded = new TextEncoder().encode(name = [...name].slice(0, -1).join(''));
     bytes.set(encoded, at + 18);
   });
-  view.setUint32(LAYOUT.size - 4, crc32(bytes.subarray(0, LAYOUT.size - 4)), true);
   return bytes;
 }
 
 function decodeLayout(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  if (view.getUint32(0, true) !== LAYOUT.magic || bytes[4] !== LAYOUT.version || bytes[5] > LAYOUT.maxDisplays) return null;
-  if (view.getUint32(LAYOUT.size - 4, true) !== crc32(bytes.subarray(0, LAYOUT.size - 4))) return null;
+  const view = new DataView(bytes.buffer);
+  if (!isValidBlock(bytes, LAYOUT.magic) || bytes[5] > LAYOUT.maxDisplays) return null;
 
   return Array.from({ length: bytes[5] }, (_, i) => {
     const at = LAYOUT.header + i * LAYOUT.entry, name = bytes.subarray(at + 18, at + 30), end = name.indexOf(0);
@@ -182,41 +159,22 @@ function decodeLayout(bytes) {
 
 /* --------------------------------------------------------------- Transfer */
 
-/* Returns true if the report was about the layout */
-function handleLayoutReport(data) {
-  if (data[2] === blockMsg.get) {
-    layoutChunks?.set(data[3] & 0x3f, data.slice(4, 4 + LAYOUT.chunk));
-    return true;
-  }
-  if (data[2] === blockMsg.status) {
-    layoutReplies[data[5]] = { status: data[4], crc: new DataView(data.buffer, data.byteOffset + 6, 4).getUint32(0, true) };
-    return true;
-  }
-  return false;
-}
-
-async function waitFor(condition, ms) {
-  for (const end = Date.now() + ms; Date.now() < end && !condition();) await wait(20);
-  return condition();
+/* The layout replaces some of the settings below */
+function showLayoutInUse(isInUse) {
+  document.body.classList.toggle('has-layout', isInUse);
 }
 
 async function readLayout() {
-  const total = LAYOUT.size / LAYOUT.chunk;
-  layoutChunks = new Map();
-  for (let i = 0; i < total; i++) await sendReport(blockMsg.get, [i]);
-  await waitFor(() => layoutChunks.size === total, 2000);
+  const stored = decodeLayout(await readBlock(BLOCK.layout));
 
-  const bytes = new Uint8Array(LAYOUT.size);
-  layoutChunks.forEach((chunk, i) => bytes.set(chunk, i * LAYOUT.chunk));
-  const stored = layoutChunks.size === total && decodeLayout(bytes);
-  layoutChunks = null;
+  showLayoutInUse(!!(stored && stored.length));
 
   if (stored && stored.length) {
     displays = stored;
-    layoutStatus('In use, read from the device.');
+    showStatus('layoutStatus', 'In use, read from the device.');
   } else {
     displays = layoutFromOutputs();
-    layoutStatus('Not in use yet: this is a starting point from the settings below.');
+    showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings below.');
   }
   selected = null;
   renderLayout();
@@ -238,33 +196,50 @@ function layoutFromOutputs() {
   return list;
 }
 
-async function writeLayout(list) {
-  if (!device || !device.opened) return layoutStatus('Connect to the device first.', true);
+/* -------------------------------------------------------------- Detection */
 
-  const bytes = encodeLayout(list), crc = list.length ? new DataView(bytes.buffer).getUint32(LAYOUT.size - 4, true) : 0;
-  layoutStatus('Saving...');
-  layoutReplies = {};
-  for (let i = 0; i < LAYOUT.size / LAYOUT.chunk; i++) {
-    await sendReport(blockMsg.set, [i, ...bytes.subarray(i * LAYOUT.chunk, (i + 1) * LAYOUT.chunk)], true);
-    await wait(3);
+/* Chrome knows the resolution and the arrangement of this computer's displays, only the size
+   and the place on the desk are missing. Keeps those if they were there already. */
+async function detectDisplays() {
+  if (!device || !device.opened) return showStatus('layoutStatus', 'Connect to the device first.', true);
+
+  let screens;
+  try {
+    screens = [...(await window.getScreenDetails()).screens];
+  } catch (error) {
+    return showStatus('layoutStatus', 'The browser did not allow it, add the displays by hand.', true);
   }
-  await sendReport(blockMsg.save, [0], true);
-  await waitFor(() => layoutReplies[0] && layoutReplies[1], 3000);
 
-  const problems = [0, 1].map(o => {
-    const reply = layoutReplies[o];
-    if (!reply) return `${outName(o)}'s board did not answer, does it have the same firmware?`;
-    if (reply.status > 1) return `${outName(o)}'s board rejected it: ${layoutErrors[reply.status] || reply.status}.`;
-    return reply.crc === crc ? '' : `${outName(o)}'s board has a different layout.`;
-  }).filter(Boolean);
+  const out = thisOutput(), others = displays.filter(d => d.out !== out), mine = displays.filter(d => d.out === out);
+  const main = screens.find(s => s.isPrimary) || screens[0];
+  let isNew = false;
 
-  if (problems.length) layoutStatus(problems.join(' '), true);
-  else layoutStatus(list.length ? 'Saved on both boards, already in use.' : 'Not in use any more, on both boards.');
-}
+  const found = screens.slice(0, LAYOUT.maxPerOutput).map((s, i) => {
+    const at = [s.left - main.left, s.top - main.top], same = d => d.osW === s.width && d.osH === s.height;
+    const positions = osArrangement(out);
+    const old = mine.find(d => same(d) && positions.get(d)?.x === at[0] && positions.get(d)?.y === at[1])
+      || mine.find(d => d.name === s.label.slice(0, LAYOUT.nameLen)) || mine.find(same);
+    if (old) mine.splice(mine.indexOf(old), 1);
+    else isNew = true;
 
-function layoutStatus(text, isError = false) {
-  el('layoutStatus').textContent = text;
-  el('layoutStatus').className = isError ? 'layout-error' : '';
+    const d = old || newDisplay(s.label.slice(0, LAYOUT.nameLen) || `${'AB'[out]}${i + 1}`, out);
+    return { d, old, set: { osW: s.width, osH: s.height, main: s === main, fixed: s === main ? null : at } };
+  });
+
+  /* Without a place on the desk, start from the arrangement in the OS at a common scale */
+  const mm = 0.27, right = Math.max(0, ...others.map(d => d.x + d.w)), left = Math.min(...found.map(({ set }) => set.fixed ? set.fixed[0] : 0));
+  for (const { d, set } of found) {
+    Object.assign(d, set);
+    const [x, y] = d.fixed || [0, 0];
+    if (isNew) Object.assign(d, { x: right + Math.round((x - left) * mm), y: Math.round(y * mm), w: Math.round(d.osW * mm), h: Math.round(d.osH * mm) });
+  }
+
+  displays = [...others, ...found.map(f => f.d)].sort((a, b) => a.out - b.out);
+  selected = null;
+  renderLayout();
+  showStatus('layoutStatus', isNew
+    ? `Displays of ${outName(out)} detected. Set their size in inches, place them on the desk and save.`
+    : `Displays of ${outName(out)} up to date. Save if anything changed.`);
 }
 
 /* -------------------------------------------------------------- Rendering */
@@ -337,6 +312,7 @@ function renderChecks() {
   const { errors, warnings } = checkLayout();
   el('layoutWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="layout-error">${escapeHtml(w)}</p>`).join('');
   el('layoutSave').disabled = errors.length > 0;
+  el('layoutSave').title = errors[0] || '';
   el('layoutAdd').disabled = displays.length >= LAYOUT.maxDisplays;
 }
 
@@ -432,8 +408,17 @@ el('layoutAdd').addEventListener('click', () => {
   renderLayout();
 });
 
-el('layoutSave').addEventListener('click', () => writeLayout(displays));
-el('layoutDisable').addEventListener('click', () => writeLayout([]));
+el('layoutDetect').addEventListener('click', detectDisplays);
+el('layoutSave').addEventListener('click', () => writeBlock(BLOCK.layout, encodeLayout(displays), 'layoutStatus'));
+el('layoutReset').addEventListener('click', () => {
+  if (!device || !device.opened) return showStatus('layoutStatus', 'Connect to the device first.', true);
+  askFirst('Reset the layout?', [
+    'The layout is deleted from both boards, right away.',
+    'The cursor goes back to crossing only sideways, following “Screen Count” and “Screen Position”, which show up again below. Displays above or below others won\'t be reachable.',
+    'Key remaps and all other settings stay as they are.',
+    'Your drawing stays here until you close or reload this page. “Save layout” puts it back.',
+  ], 'Reset layout', () => writeBlock(BLOCK.layout, encodeLayout([]), 'layoutStatus'));
+});
 
 /* Changing the operating system below affects what can be saved */
 for (const key of [16, 46]) document.querySelector(`[data-key="${key}"]`).addEventListener('change', renderChecks);

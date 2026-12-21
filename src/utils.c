@@ -95,7 +95,17 @@ void load_config(device_t *state) {
         memcpy(running_config, &default_config, sizeof(config_t));
 }
 
+static void write_block(device_t *state, const uint8_t *address, const void *block) {
+    memset(state->page_buffer, 0, FLASH_PAGE_SIZE);
+    memcpy(state->page_buffer, block, CONFIG_BLOCK_SIZE);
+    write_flash_page((uint32_t)address - XIP_BASE, state->page_buffer);
+}
+
 void save_config(device_t *state) {
+    /* The page buffer is in use, and half of a new firmware is worse than an old setting */
+    if (state->fw.upgrade_in_progress)
+        return;
+
     uint8_t *raw_config = (uint8_t *)&state->config;
 
     /* Calculate and update checksum, size without checksum */
@@ -109,19 +119,19 @@ void save_config(device_t *state) {
     /* Write the new config to flash */
     write_flash_page((uint32_t)ADDR_CONFIG - XIP_BASE, state->page_buffer);
 
-    /* That erased the whole sector, so the layout has to be written again too */
-    if (state->layout_active) {
-        memset(state->page_buffer, 0, FLASH_PAGE_SIZE);
-        memcpy(state->page_buffer, &state->layout, sizeof(layout_t));
-        write_flash_page((uint32_t)ADDR_LAYOUT - XIP_BASE, state->page_buffer);
-    }
+    /* That erased the whole sector, so the rest has to be written again too */
+    if (state->layout_active)
+        write_block(state, ADDR_LAYOUT, &state->layout);
+
+    if (state->keymap_active)
+        write_block(state, ADDR_KEYMAP, &state->keymap);
 }
 
 /* Start using a layout if it's valid, otherwise leave everything as it was */
-enum layout_status_e apply_layout(device_t *state, const layout_t *layout) {
-    enum layout_status_e status = layout_validate(layout);
+enum block_status_e apply_layout(device_t *state, const layout_t *layout) {
+    enum block_status_e status = layout_validate(layout);
 
-    if (status != LAYOUT_OK && status != LAYOUT_EMPTY)
+    if (status != BLOCK_OK && status != BLOCK_EMPTY)
         return status;
 
     /* The mouse might be processed on the other core, don't let it see half a layout */
@@ -133,8 +143,28 @@ enum layout_status_e apply_layout(device_t *state, const layout_t *layout) {
         state->current_monitor[i] = layout_main_monitor(&state->layout, i);
 
     __dmb();
-    state->layout_active = status == LAYOUT_OK;
+    state->layout_active = status == BLOCK_OK;
     return status;
+}
+
+/* Same for the key remaps */
+enum block_status_e apply_keymap(device_t *state, const keymap_t *keymap) {
+    enum block_status_e status = keymap_validate(keymap);
+
+    if (status != BLOCK_OK && status != BLOCK_EMPTY)
+        return status;
+
+    state->keymap_active = false;
+    __dmb();
+    memcpy(&state->keymap, keymap, sizeof(keymap_t));
+    state->remap.keymap_changed = true;
+    __dmb();
+    state->keymap_active = status == BLOCK_OK;
+    return status;
+}
+
+void load_keymap(device_t *state) {
+    apply_keymap(state, (const keymap_t *)ADDR_KEYMAP);
 }
 
 void load_layout(device_t *state) {
@@ -175,9 +205,16 @@ void request_byte(device_t *state, uint32_t address) {
         .data32[0] = address,
         .type = REQUEST_BYTE_MSG,
     };
-    state->fw.byte_done = false;
+    state->fw.byte_done    = false;
+    state->fw.requested_at = time_us_32();
 
     queue_try_add(&global_state.uart_tx_queue, &packet);
+}
+
+/* Is either board copying the firmware of the other one? Rebooting now would leave it with half of each. */
+bool is_copying_firmware(device_t *state) {
+    return state->fw.upgrade_in_progress
+           || (state->fw_served_at && time_us_32() - state->fw_served_at < FW_COPY_TIMEOUT_US);
 }
 
 void reboot(void) {
@@ -229,6 +266,7 @@ bool validate_packet(uart_packet_t *packet) {
         SET_BLOCK_MSG,
         GET_BLOCK_MSG,
         SAVE_BLOCK_MSG,
+        CAPTURE_MSG,
     };
     uint8_t packet_type = packet->type;
 

@@ -53,6 +53,9 @@ void screen_border_hotkey_handler(device_t *state, hid_keyboard_report_t *report
 
 /* This key combo puts board A in firmware upgrade mode */
 void fw_upgrade_hotkey_handler_A(device_t *state, hid_keyboard_report_t *report) {
+    if (is_copying_firmware(state))
+        return;
+
     reset_usb_boot(1 << PICO_DEFAULT_LED_PIN, 0);
 };
 
@@ -104,9 +107,13 @@ void screenlock_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
 
 /* When pressed, erases stored config in flash and loads defaults on both boards */
 void wipe_config_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
+    if (state->fw.upgrade_in_progress)
+        return;
+
     wipe_config();
     load_config(state);
     state->layout_active = false;
+    state->keymap_active = false;
     send_value(ENABLE, WIPE_CONFIG_MSG);
 }
 
@@ -143,16 +150,30 @@ void disable_screensaver_hotkey_handler(device_t *state, hid_keyboard_report_t *
     _screensaver_set(state, DISABLED);
 }
 
-/* Put the device into a special configuration mode */
-void config_enable_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
-    /* If config mode is already active, skip this and reboot to return to normal mode */
-    if (!state->config_mode_active) {
+/* Reboot, to configuration mode or back to normal */
+static void set_config_mode(device_t *state, bool enable, bool has_keyboard) {
+    if (is_copying_firmware(state))
+        return;
+
+    if (enable) {
         watchdog_hw->scratch[5] = MAGIC_WORD_1;
-        watchdog_hw->scratch[6] = MAGIC_WORD_2;
+        watchdog_hw->scratch[6] = has_keyboard ? MAGIC_WORD_2 : MAGIC_WORD_3;
     }
 
     release_all_keys(state);
     state->reboot_requested = true;
+}
+
+/* Put both boards into a special configuration mode, so the config page is available on
+   either computer. If it's already active, go back to normal. */
+void config_enable_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
+    const bool enable = !state->config_mode_active;
+
+    if (is_copying_firmware(state))
+        return;
+
+    send_value(enable, CONFIG_MODE_MSG);
+    set_config_mode(state, enable, true);
 };
 
 
@@ -172,14 +193,14 @@ void handle_keyboard_uart_msg(uart_packet_t *packet, device_t *state) {
     combine_kbd_states(state, &combined_report);
 
     /* Queue the combined report */
-    queue_kbd_report(&combined_report, state);
+    send_keyboard_to_host(state, &combined_report);
     state->last_activity[BOARD_ROLE] = time_us_64();
 }
 
 /* Function handles received mouse moves from the other board */
 void handle_mouse_abs_uart_msg(uart_packet_t *packet, device_t *state) {
     mouse_report_t *mouse_report = (mouse_report_t *)packet->data;
-    queue_mouse_report(mouse_report, state);
+    send_mouse_to_host(state, mouse_report);
 
     state->pointer_x       = mouse_report->x;
     state->pointer_y       = mouse_report->y;
@@ -201,7 +222,7 @@ void handle_output_select_msg(uart_packet_t *packet, device_t *state) {
 void handle_fw_upgrade_msg(uart_packet_t *packet, device_t *state) {
     /* Compile-time kill-switch: if cross-device firmware upgrade is disabled,
        refuse to enter BOOTSEL. Cannot be changed at runtime. */
-    if (DISABLE_FW_UPGRADE)
+    if (DISABLE_FW_UPGRADE || is_copying_firmware(state))
         return;
 
     reset_usb_boot(1 << PICO_DEFAULT_LED_PIN, 0);
@@ -247,9 +268,13 @@ void handle_flash_led_msg(uart_packet_t *packet, device_t *state) {
 
 /* When this message is received, wipe the local flash config */
 void handle_wipe_config_msg(uart_packet_t *packet, device_t *state) {
+    if (state->fw.upgrade_in_progress)
+        return;
+
     wipe_config();
     load_config(state);
     state->layout_active = false;
+    state->keymap_active = false;
 }
 
 /* Update screensaver state after received message */
@@ -269,6 +294,9 @@ void handle_save_config_msg(uart_packet_t *packet, device_t *state) {
 
 /* Process request to reboot the board */
 void handle_reboot_msg(uart_packet_t *packet, device_t *state) {
+    if (is_copying_firmware(state))
+        return;
+
     reboot();
 }
 
@@ -325,17 +353,30 @@ void handle_api_read_all_msg(uart_packet_t *packet, device_t *state) {
     }
 }
 
-/* Tell the config page how it went. It may be connected to the other board. */
-static void send_block_status(device_t *state, uint8_t block, uint8_t status) {
-    uart_packet_t packet = {.type = BLOCK_STATUS_MSG, .data = {block, status, BOARD_ROLE}};
-    uint32_t checksum    = state->layout_active ? state->layout.checksum : 0;
+/* The block in use, or NULL if there is none */
+static const uint8_t *get_block(device_t *state, uint8_t block) {
+    if (block == BLOCK_LAYOUT && state->layout_active)
+        return (const uint8_t *)&state->layout;
 
-    memcpy(&packet.data[3], &checksum, sizeof(checksum));
+    if (block == BLOCK_KEYMAP && state->keymap_active)
+        return (const uint8_t *)&state->keymap;
+
+    return NULL;
+}
+
+/* Tell the config page how it went. It may be connected to any of the boards. */
+static void send_block_status(device_t *state, uint8_t block, uint8_t status) {
+    uart_packet_t packet  = {.type = BLOCK_STATUS_MSG, .data = {block, status, BOARD_ROLE}};
+    const uint8_t *in_use = get_block(state, block);
+
+    /* All blocks have their checksum at the end */
+    if (in_use)
+        memcpy(&packet.data[3], in_use + CONFIG_BLOCK_SIZE - sizeof(uint32_t), sizeof(uint32_t));
 
     if (state->config_mode_active)
         queue_cfg_packet(&packet, state);
-    else
-        queue_packet(packet.data, BLOCK_STATUS_MSG, PACKET_DATA_LENGTH);
+
+    queue_packet(packet.data, BLOCK_STATUS_MSG, PACKET_DATA_LENGTH);
 }
 
 /* Status of the other board, pass it to the config page if we have one */
@@ -348,47 +389,71 @@ void handle_block_status_msg(uart_packet_t *packet, device_t *state) {
 void handle_set_block_msg(uart_packet_t *packet, device_t *state) {
     const uint32_t offset = (packet->data[0] & BLOCK_CHUNK_MASK) * BLOCK_CHUNK_SIZE;
 
-    if (BLOCK_ID(packet->data[0]) != BLOCK_LAYOUT || offset + BLOCK_CHUNK_SIZE > sizeof(state->layout_staging))
+    if (BLOCK_ID(packet->data[0]) >= BLOCK_COUNT || offset + BLOCK_CHUNK_SIZE > CONFIG_BLOCK_SIZE)
         return;
 
-    memcpy(&state->layout_staging[offset], &packet->data[1], BLOCK_CHUNK_SIZE);
+    memcpy(&state->block_staging[offset], &packet->data[1], BLOCK_CHUNK_SIZE);
     reset_config_timer(state);
 }
 
 void handle_get_block_msg(uart_packet_t *packet, device_t *state) {
+    const uint8_t block   = BLOCK_ID(packet->data[0]);
     const uint32_t chunk  = packet->data[0] & BLOCK_CHUNK_MASK;
     const uint32_t offset = chunk * BLOCK_CHUNK_SIZE;
+    const uint8_t *in_use = get_block(state, block);
 
-    if (BLOCK_ID(packet->data[0]) != BLOCK_LAYOUT)
+    if (block >= BLOCK_COUNT)
         return;
 
     if (chunk == BLOCK_CHUNK_STATUS) {
-        send_block_status(state, BLOCK_LAYOUT, state->layout_active ? LAYOUT_OK : LAYOUT_EMPTY);
+        send_block_status(state, block, in_use ? BLOCK_OK : BLOCK_EMPTY);
         return;
     }
 
-    if (!state->config_mode_active || offset + BLOCK_CHUNK_SIZE > sizeof(layout_t))
+    if (!state->config_mode_active || offset + BLOCK_CHUNK_SIZE > CONFIG_BLOCK_SIZE)
         return;
 
     uart_packet_t response = {.type = GET_BLOCK_MSG, .data = {packet->data[0]}};
-    if (state->layout_active)
-        memcpy(&response.data[1], (const uint8_t *)&state->layout + offset, BLOCK_CHUNK_SIZE);
+    if (in_use)
+        memcpy(&response.data[1], in_use + offset, BLOCK_CHUNK_SIZE);
 
     queue_cfg_packet(&response, state);
     reset_config_timer(state);
 }
 
 void handle_save_block_msg(uart_packet_t *packet, device_t *state) {
-    if (packet->data[0] != BLOCK_LAYOUT)
+    const uint8_t block = packet->data[0];
+    enum block_status_e status;
+
+    if (state->fw.upgrade_in_progress)
+        status = BLOCK_BUSY;
+    else if (block == BLOCK_LAYOUT)
+        status = apply_layout(state, (const layout_t *)state->block_staging);
+    else if (block == BLOCK_KEYMAP)
+        status = apply_keymap(state, (const keymap_t *)state->block_staging);
+    else
         return;
 
-    enum layout_status_e status = apply_layout(state, (const layout_t *)state->layout_staging);
-
-    if (status == LAYOUT_OK || status == LAYOUT_EMPTY)
+    if (status == BLOCK_OK || status == BLOCK_EMPTY)
         save_config(state);
 
-    send_block_status(state, BLOCK_LAYOUT, status);
+    send_block_status(state, block, status);
     reset_config_timer(state);
+}
+
+/* The config page wants the next combination of keys and buttons */
+void handle_capture_msg(uart_packet_t *packet, device_t *state) {
+    if (!state->config_mode_active)
+        return;
+
+    remap_start_capture(state, packet->data[0]);
+    reset_config_timer(state);
+}
+
+/* The hotkey was pressed on the other board, follow it */
+void handle_config_mode_msg(uart_packet_t *packet, device_t *state) {
+    if (packet->data[0] != state->config_mode_active)
+        set_config_mode(state, packet->data[0], false);
 }
 
 /* Process request packet and create a response */
@@ -397,6 +462,8 @@ void handle_request_byte_msg(uart_packet_t *packet, device_t *state) {
 
     if (address >= STAGING_IMAGE_SIZE)
         return;
+
+    state->fw_served_at = time_us_32() | 1;
 
     /* Add requested data to bytes 4-7 in the packet and return it with a different type */
     uint32_t data = *(uint32_t *)&ADDR_FW_RUNNING[address];
@@ -411,16 +478,13 @@ void handle_response_byte_msg(uart_packet_t *packet, device_t *state) {
     uint16_t offset = packet->data[0];
     uint32_t address = packet->data32[0];
 
-    if (address != state->fw.address) {
-        state->fw.upgrade_in_progress = false;
-        state->fw.address = 0;
+    /* Not what we are waiting for, e.g. a late answer to something we asked for twice */
+    if (!state->fw.upgrade_in_progress || state->fw.byte_done || address != state->fw.address)
         return;
-    }
-    else {
-        /* Provide visual feedback of the ongoing copy by toggling LED for every sector */
-        if((address & 0xfff) == 0x000)
-            toggle_led();
-    }
+
+    /* Provide visual feedback of the ongoing copy by toggling LED for every sector */
+    if ((address & 0xfff) == 0x000)
+        toggle_led();
 
     /* Update checksum as we receive each byte */
     if (address < STAGING_IMAGE_SIZE - FLASH_SECTOR_SIZE)
@@ -431,12 +495,19 @@ void handle_response_byte_msg(uart_packet_t *packet, device_t *state) {
 
     /* Neeeeeeext byte, please! */
     state->fw.address += sizeof(uint32_t);
+    state->fw.answered_at = time_us_32();
     state->fw.byte_done = true;
 }
 
 /* Process a request to read a firmware package from flash */
 void handle_heartbeat_msg(uart_packet_t *packet, device_t *state) {
     uint16_t other_running_version = packet->data16[0];
+    uint16_t other_config_seconds  = packet->data16[1];
+
+    /* Someone is using the config page on the other computer. If we left config mode now, that
+       would switch the active output. */
+    if (state->config_mode_active && other_config_seconds)
+        state->config_mode_timer = MAX(state->config_mode_timer, time_us_64() + other_config_seconds * 1000000ull);
 
     /* Compile-time kill-switch: never kick off a cross-device firmware copy */
     if (DISABLE_FW_UPGRADE)
@@ -455,6 +526,7 @@ void handle_heartbeat_msg(uart_packet_t *packet, device_t *state) {
         .byte_done = true,
         .address = 0,
         .checksum = 0xffffffff,
+        .answered_at = time_us_32(),
     };
 }
 

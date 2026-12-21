@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 #include "flash.h"
+#include "keymap.h"
 #include "layout.h"
 #include "packet.h"
 #include "screen.h"
@@ -63,6 +64,9 @@ typedef struct {
     uint32_t checksum;
     uint16_t version;
     bool byte_done;           // Has the byte been successfully transferred
+    uint8_t failed_copies;    // How many times did we end up with a wrong checksum
+    uint32_t requested_at;    // When did we last ask for it
+    uint32_t answered_at;     // When did we last receive one
     bool upgrade_in_progress; // True if firmware transfer from the other box is in progress
 } fw_upgrade_state_t;
 
@@ -92,6 +96,26 @@ typedef struct {
 } config_t;
 
 
+typedef struct {
+    input_state_t held; // Held right now, before remapping
+    input_state_t sent; // What our computer thinks is held
+    keymap_state_t engine;
+    volatile bool keymap_changed; // The engine has to start over before using it
+
+    int16_t x, y;       // Last position sent to our computer
+    bool position_known;
+
+    uint8_t wheel_held;      // Bitmask of WHEEL_* directions in use, they are released on their own
+    uint32_t wheel_until[2]; // ... at this time, vertical and horizontal
+    uint8_t wheel_sent;      // Directions we are scrolling to because of a remap
+    uint32_t wheel_next;     // ... and when to do it again
+
+    input_state_t seen;      // Last state, to know if there is something new to capture
+    volatile bool capturing; // The config page is waiting for a combination
+    bool captured;           // ... and there is something held already
+    volatile uint32_t capture_start;
+} remap_state_t;
+
 /*==============================================================================
  *  Device State
  *==============================================================================*/
@@ -116,10 +140,14 @@ typedef struct {
 
     config_t config;       // Device configuration, loaded from flash or defaults used
 
-    layout_t layout;                          // Display layout, used if layout_active is set
-    uint8_t layout_staging[sizeof(layout_t)]; // Layout being received, not validated yet
-    uint8_t current_monitor[NUM_SCREENS];     // Monitor the cursor is on, for each output
-    volatile bool layout_active;              // True if we have a valid layout
+    uint8_t block_staging[CONFIG_BLOCK_SIZE];    // Block being received, not validated yet
+    layout_t layout;                      // Display layout, used if layout_active is set
+    uint8_t current_monitor[NUM_SCREENS]; // Monitor the cursor is on, for each output
+    volatile bool layout_active;          // True if we have a valid layout
+
+    keymap_t keymap;                      // Key remaps, used if keymap_active is set
+    volatile bool keymap_active;          // True if we have a valid keymap
+    remap_state_t remap;
 
     queue_t hid_queue_out; // Queue that stores outgoing hid messages
     queue_t kbd_queue;     // Queue that stores keyboard reports
@@ -138,6 +166,7 @@ typedef struct {
     /* Firmware */
     fw_upgrade_state_t fw;           // State of the firmware upgrader
     firmware_metadata_t _running_fw; // RAM copy of running fw metadata
+    uint32_t fw_served_at;           // When did the other board last ask for our firmware, 0 = never
     bool reboot_requested;           // If set, stop updating watchdog
     uint64_t config_mode_timer;      // Counts how long are we to remain in config mode
 
@@ -155,6 +184,8 @@ typedef struct {
     bool relative_mouse;     // True when relative mouse mode is used
     bool gaming_mode;        // True when gaming mode is on (relative passthru + lock)
     bool config_mode_active; // True when config mode is active
+    bool has_keyboard;       // In config mode, true if this board got the hotkey
+    bool config_page_seen;   // True once the config page has sent us something
     bool digitizer_active;   // True when digitizer Win/Mac workaround is active
 
     /* Onboard LED blinky (provide feedback when e.g. mouse connected) */

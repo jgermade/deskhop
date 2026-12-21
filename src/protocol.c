@@ -68,6 +68,9 @@ const field_map_t api_field_map[] = {
     { 82, true,  UINT8,  1, offsetof(device_t, relative_mouse) },
     { 83, false, UINT8,  1, offsetof(device_t, config.gaming_mode_default) },
     { 84, false, UINT8,  1, offsetof(device_t, config.led_mode) },
+
+    { 85, true,  UINT8,  1, offsetof(device_t, has_keyboard) },
+    { 86, true,  UINT8,  1, offsetof(device_t, board_role) },
 };
 
 const field_map_t* get_field_map_entry(uint32_t index) {
@@ -106,6 +109,10 @@ void _queue_packet(uint8_t *payload, device_t *state, uint8_t type, uint8_t len,
 }
 
 void queue_cfg_packet(uart_packet_t *packet, device_t *state) {
+    /* If nobody is reading these they'd block the queue, which is shared with media keys */
+    if (!state->config_page_seen)
+        return;
+
     uint8_t raw_packet[RAW_PACKET_LENGTH];
     write_raw_packet(raw_packet, packet);
     _queue_packet(raw_packet, state, 0, RAW_PACKET_LENGTH, REPORT_ID_VENDOR, ITF_NUM_HID_VENDOR);

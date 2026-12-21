@@ -194,6 +194,7 @@ void release_all_keys(device_t *state) {
     
     static hid_keyboard_report_t empty_report = {0};
     queue_kbd_report(&empty_report, state);
+    remap_release(state);
 }
 
 
@@ -267,7 +268,7 @@ void send_key(hid_keyboard_report_t *report, device_t *state) {
 
     if (CURRENT_BOARD_IS_ACTIVE_OUTPUT) {
         /* Queue the combined report */
-        queue_kbd_report(&combined_report, state);
+        send_keyboard_to_host(state, &combined_report);
         state->last_activity[BOARD_ROLE] = time_us_64();
     } else {
         /* Send the combined report to ensure all keys are included */
@@ -316,8 +317,9 @@ void process_keyboard_report(uint8_t *raw_report, int length, uint8_t itf, hid_i
     /* Update the keyboard state for this device */
     update_kbd_state(state, &new_report, itf);
 
-    /* Check if any hotkey was pressed */
-    hotkey = check_all_hotkeys(&new_report, state);
+    /* Check if any hotkey was pressed, unless the config page is asking for a combination */
+    if (!remap_capturing(state))
+        hotkey = check_all_hotkeys(&new_report, state);
 
     /* ... and take appropriate action */
     if (hotkey != NULL) {

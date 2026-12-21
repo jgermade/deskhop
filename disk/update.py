@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 IMAGE = HERE / "disk.img"
 CONFIG = HERE.parent / "webconfig" / "config.htm"
 FILENAME = b"CONFIG  HTM"
+LABEL = b"DESKHOPPER "
 
 image = bytearray(IMAGE.read_bytes())
 contents = CONFIG.read_bytes()
@@ -25,6 +26,12 @@ cluster_size = cluster_sectors * sector
 
 entry = next((e for e in range(root, data, 32)
               if image[e:e + 11] == FILENAME and image[e + 11] != 0x0F), None)
+# The name of the drive is both in the boot sector and in the root directory
+image[43:54] = LABEL
+for e in range(root, data, 32):
+    if image[e + 11] == 0x08:
+        image[e:e + 11] = LABEL
+
 if entry is None:
     sys.exit("disk.img has no config.htm, create it with create.sh first")
 

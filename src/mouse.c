@@ -156,7 +156,7 @@ enum screen_pos_e update_mouse_position(device_t *state, mouse_values_t *values)
 /* If we are active output, queue packet to mouse queue, else send them through UART */
 void output_mouse_report(mouse_report_t *report, device_t *state) {
     if (CURRENT_BOARD_IS_ACTIVE_OUTPUT) {
-        queue_mouse_report(report, state);
+        send_mouse_to_host(state, report);
         state->last_activity[BOARD_ROLE] = time_us_64();
     } else {
         queue_packet((uint8_t *)report, MOUSE_REPORT_MSG, MOUSE_REPORT_LENGTH);
@@ -598,6 +598,10 @@ void process_mouse_queue_task(device_t *state) {
 
     /* If it's not ready, we'll try on the next pass */
     if (!tud_hid_n_ready(ITF_NUM_HID))
+        return;
+
+    /* Keys which have to be there before a button is pressed, e.g. a button remapped to Cmd+click */
+    if (state->keymap_active && !queue_is_empty(&state->kbd_queue))
         return;
 
     /* Relative and absolute reports use different endpoints, so the host might process them in a

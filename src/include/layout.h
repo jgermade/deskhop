@@ -13,6 +13,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "protocol.h"
 #include "screen.h"
 
 /*==============================================================================
@@ -55,15 +56,7 @@ typedef struct __attribute__((packed)) {
     uint32_t checksum;  // CRC32 of everything above
 } layout_t;
 
-_Static_assert(sizeof(layout_t) == 252, "The config page depends on this size");
-
-enum layout_status_e {
-    LAYOUT_OK           = 0,
-    LAYOUT_EMPTY        = 1, // Nothing stored, using screen_count/pos
-    LAYOUT_BAD_HEADER   = 2,
-    LAYOUT_BAD_CHECKSUM = 3,
-    LAYOUT_BAD_MONITOR  = 4,
-};
+_Static_assert(sizeof(layout_t) == CONFIG_BLOCK_SIZE, "The config page depends on this size");
 
 enum layout_side_e { SIDE_LEFT = 0, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM };
 
@@ -76,7 +69,7 @@ typedef struct {
     int16_t pos;      // Position along the side of the new monitor
 } layout_target_t;
 
-enum layout_status_e layout_validate(const layout_t *);
+enum block_status_e layout_validate(const layout_t *);
 bool layout_find_target(const layout_t *, int from, enum layout_side_e, int16_t pos, layout_target_t *);
 int  layout_main_monitor(const layout_t *, int output);
 bool layout_next_hop(const layout_t *, int from, int to, enum layout_side_e *, layout_target_t *);

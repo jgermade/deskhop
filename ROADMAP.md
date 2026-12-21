@@ -21,21 +21,21 @@ Decisiones y contexto en [`RECORD.md`](RECORD.md).
 
 ## Fase 1 · Verificar en hardware real (antes de escribir firmware)
 
-Se hará con **Claude Code en el Mac 2** (hay permisos de administrador). Procedimiento en
+Se hará con **Claude Code en el Mac keyboard** (hay permisos de administrador). Procedimiento en
 `RECORD.md` (sesión 2). Con la configuración actual no hay que cambiar nada: las dos salidas
 tienen `Screen Count = 1`, así que ya mandan coordenadas absolutas sin el arreglo de macOS.
 
-- [x] Preparar el Mac 2: clonar el repositorio, instalar Claude Code y, con Homebrew, `cmake` y el compilador ARM (`arm-none-eabi-gcc` con newlib) para compilar y flashear desde allí.
-- [ ] Registrar la disposición de pantallas (`NSScreen`) y la posición del cursor (`NSEvent.mouseLocation`) en el Mac 2 y en el Mac 1 mientras se mueve el ratón por el DeskHop.
+- [x] Preparar el Mac keyboard: clonar el repositorio, instalar Claude Code y, con Homebrew, `cmake` y el compilador ARM (`arm-none-eabi-gcc` con newlib) para compilar y flashear desde allí.
+- [ ] Registrar la disposición de pantallas (`NSScreen`) y la posición del cursor (`NSEvent.mouseLocation`) en el Mac keyboard y en el Mac mouse mientras se mueve el ratón por el DeskHop.
 
 Preguntas, en cada SO con dos o más monitores:
 
-- [x] **macOS**: con `Screen Count = 1`, ¿el ratón absoluto llega a todos los monitores o solo al principal (el de la barra de menús)? → Solo al monitor donde está el cursor, sea o no el principal (Mac 2). Falta repetirlo en el Mac 1.
+- [x] **macOS**: con `Screen Count = 1`, ¿el ratón absoluto llega a todos los monitores o solo al principal (el de la barra de menús)? → Solo al monitor donde está el cursor, sea o no el principal (Mac keyboard). Falta repetirlo en el Mac mouse.
 - [x] macOS: ¿el espacio 0–32767 cubre el rectángulo que engloba todos los monitores, en puntos? → No: cubre solo un monitor, en puntos.
 - [x] macOS: con el cursor ya en otro monitor, ¿el absoluto pasa a referirse a ese monitor o devuelve el cursor al principal? → Pasa a referirse a ese monitor.
-- [x] macOS: cruce hecho por el propio DeskHop, con movimiento relativo y después absoluto. → Funciona (Mac 2, con el modo juego).
-- [x] macOS: probar `Screen Count = 2` en el Mac 1 (Samsung ↔ MacBook, cruce horizontal que el firmware actual ya contempla). → Funciona.
-- [ ] macOS: repetir las mediciones en el Mac 1 (opcional: el uso ya apunta al mismo comportamiento).
+- [x] macOS: cruce hecho por el propio DeskHop, con movimiento relativo y después absoluto. → Funciona (Mac keyboard, con el modo juego).
+- [x] macOS: probar `Screen Count = 2` en el Mac mouse (Samsung ↔ MacBook, cruce horizontal que el firmware actual ya contempla). → Funciona.
+- [ ] macOS: repetir las mediciones en el Mac mouse (opcional: el uso ya apunta al mismo comportamiento).
 - [ ] macOS: ¿se puede cambiar el monitor principal sin permisos de administrador y lo recuerda por combinación de monitores?
 - [ ] **Windows**: confirmar que el absoluto solo llega al principal (KB5003637) y si el arreglo de Windows usa píxeles físicos.
 - [ ] **Linux** (X11 y Wayland): confirmar que el absoluto cubre todo el escritorio y en qué unidades (lógicas con escala).
@@ -66,7 +66,7 @@ Rama `disposicion-configurable`. Recorre las fases 2, 3 y 4 con lo mínimo. Dise
 
 ## Fase 3 · Lógica del ratón
 
-- [x] Versión provisional del cruce vertical en macOS con disposición fija (`DH_STACKED_MONITORS`): funcionó en el Mac 2 (10 cruces de 10). Sustituida por la disposición configurable.
+- [x] Versión provisional del cruce vertical en macOS con disposición fija (`DH_STACKED_MONITORS`): funcionó en el Mac keyboard (10 cruces de 10). Sustituida por la disposición configurable.
 - [ ] Seguir la posición del cursor en coordenadas de la mesa (o del SO activo) en lugar de solo `pointer_x/y` + `screen_index`.
 - [x] Detectar bordes en X **y en Y**; cruzar solo donde dos monitores comparten borde.
 - [ ] Calcular el punto de llegada: posición física → monitor destino → unidades del SO → absoluto 0–32767.
@@ -78,24 +78,45 @@ Rama `disposicion-configurable`. Recorre las fases 2, 3 y 4 con lo mínimo. Dise
 ## Fase 4 · Interfaz web
 
 - [ ] Prototipo: ignorar los atajos de perfil si también se pulsa ⌘ u option (la captura ⌘ + control + shift + 4 de macOS los dispara).
-- [x] Prototipo: el ejemplo tiene Output A = Mac 2 y B = Mac 1. Es correcto: en el dispositivo real también es así (ver `RECORD.md`, sesión 2).
+- [x] Prototipo: el ejemplo tiene Output A = Mac keyboard y B = Mac mouse. Es correcto: en el dispositivo real también es así (ver `RECORD.md`, sesión 2).
 
 - [ ] Llevar el editor y `mini.js` a `webconfig/templates/` y generarlos con `render.py`.
 - [ ] `$hid` real: conectar, leer y guardar la disposición; leer la configuración actual al abrir.
-- [ ] Reorganizar el resto de ajustes en secciones (Ratón, Teclado, Salidas, LED, Salvapantallas) con explicaciones.
+- [x] Cabecera con el nombre del dispositivo, conexión y pestañas (Outputs, Remaps); las dos salidas en columnas bajo la disposición.
+- [x] Explicación de cada ajuste de las salidas; las cuatro que sustituye la disposición solo se ven sin ella. Una sola velocidad.
+- [ ] Explicaciones de los ajustes comunes.
 - [ ] `render.py`: minificar antes de comprimir y usar `DecompressionStream('deflate-raw')` en lugar de `tiny-inflate` (~4,3 KB menos).
-- [ ] Mantener la página por debajo de 44 KB comprimida (lo que cabe en la imagen de 64 KB; hoy 23,6 KB).
+- [ ] Mantener la página por debajo de 44 KB comprimida (lo que cabe en la imagen de 64 KB; hoy 30 KB).
 - [ ] Prueba en vivo con el dispositivo: mostrar dónde cree el DeskHop que está el cursor.
 - [ ] Aviso para revisar las resoluciones si se cambia el escalado en el SO.
 
-## Remapeador de teclado y ratón (pedido el 21-12-2026, después de la versión sencilla)
+## Remapeador de teclado y ratón (pedido el 21-12-2026)
 
-- [ ] Origen: una tecla, un botón del ratón o una combinación (teclas, botones o ambos).
-- [ ] Resultado: igual, una tecla, un botón o una combinación de ambos.
-- [ ] Cada remapeo se aplica a la salida A, a la B o a las dos.
-- [ ] Guardarlo como otro bloque (`BLOCK_*`) en una página de flash propia, y editarlo en `config.htm`.
-- [ ] Por decidir: teclado y ratón pueden ir en placas distintas (como aquí), así que una combinación de ambos necesita que las placas compartan qué hay pulsado.
-- [ ] Por decidir: prioridad frente a los atajos del DeskHop, y que nunca se pueda perder el acceso al modo configuración.
+Diseño en `RECORD.md`.
+
+- [x] Origen y resultado: teclas, botones del ratón o combinaciones de ambos. El resultado puede ser «nada».
+- [x] Cada remapeo se aplica a la salida A, a la B o a las dos.
+- [x] Bloque propio (`BLOCK_KEYMAP`) en su página de flash, con editor en `config.htm`.
+- [x] Teclado y ratón en placas distintas: se resuelve en la placa de la salida activa, que ya recibe todo.
+- [x] Los atajos del DeskHop van antes, y en modo configuración el clic izquierdo no se puede perder. La captura usa las teclas físicas.
+- [ ] Probar en hardware.
+- [x] Rueda del ratón, también la inclinación lateral (pedido por el usuario, MX Ergo).
+- [ ] Posible ampliación: teclas multimedia.
+
+## Página de configuración en los dos ordenadores (pedido el 21-12-2026)
+
+- [x] El atajo pone en modo configuración las dos placas; se sale a la vez.
+- [x] Detectar resolución y posición de los monitores del ordenador donde está abierta la página.
+- [ ] Probar en hardware. En el Mac mouse, sin administrador, macOS o Chrome podrían bloquear la unidad o WebHID.
+
+## DeskHopper: nombre propio, releases y actualización desde GitHub (21-12-2026)
+
+- [x] Renombrado a **DeskHopper** en `github.com/jgermade/deskhopper` (público). La licencia GPL-3.0 obliga a mantenerla, conservar los avisos de autoría y publicar el código. El VID/PID 0x1209:0xC000 es del proyecto original.
+- [x] `tests/`: todas las pruebas en el repositorio (`tests/run.sh`).
+- [x] `build.yml` (main y PR): pruebas y firmware. `release.yml` (manual, mayor/menor/revisión): sube la versión, prueba, compila, etiqueta, crea la release con el `.uf2` y publica la landing.
+- [ ] Primera ejecución de los dos en GitHub.
+- [ ] Botón «Check for updates» en la pestaña Device. Comprobado: `api.github.com` y `raw.githubusercontent.com` permiten leer desde la página (CORS); los adjuntos de una versión, no, así que cada release deja el firmware en GitHub Pages, que sí lo permite: `firmware/latest.json` y `firmware/deskhopper.uf2`.
+  - Descargar, comprobar la suma, enviarlo por WebHID a la zona de reserva (`FW_STAGING`, 256 KB, hoy sin uso), comprobarlo otra vez y copiarlo. La otra placa se actualiza por el cable.
 
 ## Fase 5 · Documentación
 

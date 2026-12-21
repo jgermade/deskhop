@@ -324,11 +324,9 @@ input[type='number'].input-inline {
 }
 
 .container {
+  max-width: 1200px;
   margin: 0 auto;
-  max-width: 112.0rem;
-  padding: 0 2.0rem;
-  position: relative;
-  width: 100%;
+  padding: 0 2rem;
 }
 
 .row {
@@ -672,8 +670,48 @@ img {
 .online {
   opacity: 0.5;
 }
+
+.is-connected .online {
+  opacity: 1;
+}
+
+/* Page */
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { padding: 0 0 6rem; }
+html { scroll-padding-top: 16rem; }
+.save-bar { position: sticky; top: var(--top-height, 6rem); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 3rem; margin: 0 -1.5rem 2.5rem; padding: 1.2rem 1.5rem; background: #fff; border-bottom: 1px solid #d7e5f0; }
+.save-bar h2 { margin: 0; font-size: 2.4rem; }
+.save-bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.save-bar .button { margin: 0; }
+.top { position: sticky; top: 0; z-index: 5; padding: 1rem 0; background: #fff; border-bottom: 2px solid #d7e5f0; }
+.top .container { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 3rem; }
+.top h1 { font-size: 2.8rem; margin: 0; }
+.top h1 span:first-child { color: var(--highlight-color2); }
+.top .button { margin: 0; }
+.top nav { display: flex; gap: .5rem; }
+.top [role=tab] { margin: 0; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--font-color); font-size: 1.4rem; letter-spacing: 0; text-transform: none; }
+.top [role=tab][aria-selected=true] { border-color: var(--highlight-color2); }
+.top-device { display: flex; align-items: center; gap: 1.5rem; margin-left: auto; }
+#connection::before { content: ''; display: inline-block; width: 1rem; height: 1rem; margin-right: .7rem; border-radius: 50%; background: #b3261e; }
+.is-connected #connection::before { background: var(--highlight-color2); }
+.two-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr)); gap: 3rem 4rem; margin-bottom: 4rem; }
+.column { display: flex; flex-direction: column; gap: 3rem; min-width: 0; }
+.card { padding: 2rem 2.5rem; border: 1px solid #d7e5f0; border-top: 6px solid var(--highlight-color); border-radius: 4px; }
+.out-a .card { border-top-color: #5e9f41; }
+.out-b .card { border-top-color: #3b78a8; }
+.save-bar span:empty { display: none; }
+.card .field { margin-bottom: 2rem; }
+.card .field input, .card .field select { margin-bottom: 0; }
+.card h4 { margin: 3rem 0 0; padding-top: 2rem; border-top: 1px solid #d7e5f0; }
+.card .field .range { height: 2.4rem; }
+.card output { float: right; margin-top: -2.9rem; font-weight: 700; }
+.field-help { margin: .3rem 0 0; font-size: 1.4rem; line-height: 1.4; color: #5a6b77; }
+.has-layout .only-without-layout, .output:not(.has-screensaver) .only-with-screensaver { display: none; }
+dialog { max-width: 36em; padding: 2em; border: 1px solid #384955; border-radius: 6px; color: var(--font-color); }
+dialog::backdrop { background: rgba(30, 42, 51, .5); }
 /* Display layout editor */
-.layout { padding: 2em 0 2em 2em; }
+.layout { margin-bottom: 4rem; }
 .layout-hint { color: #5a6b77; margin-bottom: 1em; }
 .layout-error { color: #b3261e; margin: 0 0 .5em; }
 .layout svg { display: block; width: 100%; background: #f4f8fb; border: 1px solid #d7e5f0; }
@@ -687,38 +725,69 @@ img {
 .layout text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; fill: #1e2a33; }
 .layout line { stroke: #8a99a5; stroke-width: 5; stroke-dasharray: 12 10; pointer-events: none; }
 .layout line.remote { stroke: #384955; stroke-width: 14; stroke-dasharray: none; }
-.layout-cols { display: flex; flex-wrap: wrap; gap: 3em; margin: 1.5em 0; }
-.layout-cols > div { flex: 1 1 260px; }
+.layout-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr)); gap: 3rem 4rem; margin: 1.5em 0; }
+.layout-cols > * { min-width: 0; }
+#displayPanel:empty { display: none; }
 .layout-pair { display: flex; align-items: center; gap: .6em; }
 .layout-pair input { min-width: 0; }
 .layout summary { cursor: pointer; font-weight: 700; margin-bottom: 1em; }
+
+/* Remaps */
+.remap { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5em; padding: 1em 0; border-bottom: 1px solid #d7e5f0; }
+.remap-combo { flex: 1 1 260px; }
+.remap-name { font-weight: 700; min-height: 1.6em; margin-bottom: .4em; }
+.remap-arrow { font-size: 2em; }
+.remap .button { margin: 0 .3em 0 0; padding: 0 1em; }
+.remap select { width: auto; max-width: 11em; margin: 0; }
+.layout .button-icon { vertical-align: middle; }
+.remap select[data-do=outputs] { vertical-align: middle; }
+.layout .button-icon svg { display: block; background: none; border: 0; width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.button-icon:hover, .button-icon:focus-visible { color: #b3261e !important; }
+.remap select[data-do=outputs] { max-width: none; padding-right: 3rem; }
+#remapList { margin-bottom: 1.5em; }
+
+.layout-reset { float: right; }
+#captureBanner { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 1em; text-align: center; background: #384955; color: #fff; }
   </style>
 
-  <title>DeskHop Config</title>
+  <title>DeskHopper Config</title>
 </head>
 
 <body>
 
-  <main class="wrapper">
+  <header class="top"><div class="container">
+    <h1>Desk<span>Hopper</span> <span id="deviceName">Config</span></h1>
 
-    <section class="container">
+    <nav role="tablist">
+      <button type="button" role="tab" id="tabOutputs" aria-controls="panelOutputs" aria-selected="true">Outputs</button>
+      <button type="button" role="tab" id="tabRemaps" aria-controls="panelRemaps" aria-selected="false">Remaps</button>
+      <button type="button" role="tab" id="tabDevice" aria-controls="panelDevice" aria-selected="false">Device</button>
+    </nav>
 
-      <div class="row" id="warning" style="display: none;">
-        <blockquote>
-          <h3> Oh, no! </h3>
-          Unfortunately, your browser does not support WebHID or the Permissions Policy is blocking its usage. Please try Chromium <br />
-          (or Chrome if you have to). Apologies for the inconvenience, hopefully a cross-browser solution happens soon.
-        </blockquote>
-      </div>
+    <div class="top-device">
+      <span id="connection" role="status">Not connected</span>
+      <button type="button" class="button" id="connectButton">Connect</button>
+      <button type="button" class="button button-outline" id="exitButton" hidden>Exit config mode</button>
+    </div>
+  </div></header>
 
-      <div class="row">
+  <main><div class="container">
+    <blockquote id="warning" hidden>
+      <h3>Oh, no!</h3>
+      Unfortunately, your browser does not support WebHID or the Permissions Policy is blocking its usage. Please try Chromium
+      (or Chrome if you have to). Apologies for the inconvenience, hopefully a cross-browser solution happens soon.
+    </blockquote>
 
-        <div class="column column-80" style="padding-top: 1%;">
-          <h3>Desk<span style="color: #5e9f41;">Hop</span> Config</h3>
+    <section role="tabpanel" id="panelOutputs" aria-labelledby="tabOutputs">
+      <header class="save-bar">
+        <h2>Outputs</h2>
+        <div class="online">
+          <span id="layoutStatus" role="status"></span>
+          <button type="button" class="button" id="layoutSave">Save layout</button>
+          <span id="settingsStatus" role="status"></span>
+          <button type="button" class="button" data-save-settings="settingsStatus">Save settings</button>
         </div>
-      </div>
-
-      <div class="column" style="border: 2px solid #d7e5f0; padding-right: 3em;">
+      </header>
 
       
 
@@ -743,54 +812,15 @@ img {
   <div id="layoutWarnings"></div>
 
   <button type="button" class="button" id="layoutAdd">Add display</button>
-  <button type="button" class="button" id="layoutSave">Save layout</button>
-  <button type="button" class="button button-clear" id="layoutDisable">Stop using it</button>
-  <span id="layoutStatus" role="status"></span>
+  <button type="button" class="button button-outline" id="layoutDetect">Detect this computer's</button>
+  <button type="button" class="button button-clear layout-reset" id="layoutReset">Reset layout…</button>
 </div>
 
-
-      <div class="row">
-        <div class="column column-20" style="margin-right: 2em; padding-top: 2em; background-color: #d7e5f0">
-
-          <svg style="width:180px; height:110px; stroke:#384955; stroke-width:1px; fill:white">
-            <g transform="translate(-135, -190) scale (2)">
-              <path d="m 88.742006,98.633938 c -0.12648,0.0838 -0.252994,0.223292 -0.309214,0.320992 -0.0984,0.223308 0.337328,26.23798 0.44977,26.53106 0.0984,0.2512 0.42166,0.41868 0.74493,0.41868 0.309218,0 0.224886,0.0838 3.837102,-3.37742 l 1.672582,-1.56312 0.210828,0.43264 c 0.11244,0.23728 1.236868,2.5261 2.473736,5.09408 1.9818,4.11712 2.27696,4.68934 2.47373,4.81496 0.16868,0.1116 0.28111,0.1396 0.44977,0.1256 0.16868,-0.014 5.34102,-2.42842 6.21245,-2.88898 0.253,-0.1396 0.42166,-0.4187 0.42166,-0.68386 0,-0.1814 -0.59032,-1.4654 -2.44562,-5.28946 -1.33526,-2.77734 -2.43157,-5.06616 -2.40346,-5.09408 0.0281,-0.0278 1.57419,-0.23728 3.4295,-0.47452 1.8553,-0.23724 3.47166,-0.47452 3.5841,-0.5164 0.23894,-0.1116 0.46383,-0.43262 0.46383,-0.6699 0,-0.0838 -0.0562,-0.25122 -0.11244,-0.36286 -0.0703,-0.1256 -1.02604,-0.963 -2.41752,-2.09346 -1.26498,-1.03276 -5.80484,-4.75912 -10.077656,-8.29008 -4.272816,-3.53096 -7.842866,-6.447844 -7.941254,-6.489712 -0.23894,-0.12554 -0.47788,-0.11164 -0.71682,0.0558 z" />
-              <path d="m 112.69484,105.14605 a 1.8639801,1.8639801 0 0 0 -1.86328,1.86328 1.8639801,1.8639801 0 0 0 1.86328,1.86328 h 17.58204 a 1.8639801,1.8639801 0 0 0 1.86328,-1.86328 1.8639801,1.8639801 0 0 0 -1.86328,-1.86328 z" />
-              <path d="m 136.31594,110.95075 a 1.8639801,1.8639801 0 0 0 -1.86328,1.86328 1.8639801,1.8639801 0 0 0 1.86328,1.86328 h 2.71874 a 1.8639801,1.8639801 0 0 0 1.8672,-1.86328 1.8639801,1.8639801 0 0 0 -1.8672,-1.86328 z" />
-              <path d="m 121.55422,128.36481 a 1.8639801,1.8639801 0 0 0 -1.86328,1.86328 1.8639801,1.8639801 0 0 0 1.86328,1.86328 h 2.72266 a 1.8639801,1.8639801 0 0 0 1.86328,-1.86328 1.8639801,1.8639801 0 0 0 -1.86328,-1.86328 z" />
-              <path d="m 121.55812,110.83355 a 1.8639801,1.8639801 0 0 0 -1.86328,1.8672 1.8639801,1.8639801 0 0 0 1.86328,1.86328 h 4.15626 a 1.8639801,1.8639801 0 0 0 1.86328,-1.86328 1.8639801,1.8639801 0 0 0 -1.86328,-1.8672 z" />
-              <path d="m 118.64406,116.75543 a 1.8639801,1.8639801 0 0 0 -1.86328,1.86328 1.8639801,1.8639801 0 0 0 1.86328,1.86328 h 24.70704 a 1.8639801,1.8639801 0 0 0 1.86718,-1.86328 1.8639801,1.8639801 0 0 0 -1.86718,-1.86328 z" />
-              <path d="m 129.55812,122.56011 a 1.8639801,1.8639801 0 0 0 -1.86328,1.86328 1.8639801,1.8639801 0 0 0 1.86328,1.8633 h 10.6836 a 1.8639801,1.8639801 0 0 0 1.86328,-1.8633 1.8639801,1.8639801 0 0 0 -1.86328,-1.86328 z" />
-              <path d="m 104.01516,99.341366 a 1.8639801,1.8639801 0 0 0 -1.86329,1.863284 1.8639801,1.8639801 0 0 0 1.86329,1.86328 h 27.4375 a 1.8639801,1.8639801 0 0 0 1.86718,-1.86328 1.8639801,1.8639801 0 0 0 -1.86718,-1.863284 z" />
-            </g>
-          </svg>
-
-          <div id="menu-buttons">
-            <button data-handler="connectHandler" class="button button-clear button-shifted">Connect</button><br />
-            <button data-handler="readHandler" class="button button-clear button-shifted online">Read</button><br />
-            <button data-handler="saveHandler" class="button button-clear button-shifted online">Save</button><br />
-            <button data-handler="rebootHandler" class="button button-clear button-shifted online">Exit</button><br />
-
-            <hr />
-            <button data-handler="blinkHandler" class="button button-clear button-shifted online">Blink</button><br />
-            <button data-handler="blinkBothHandler" class="button button-clear button-shifted online">Blink both</button><br />
-            <button data-handler="enterBootloaderHandler" class="button button-clear button-shifted online">Bootloader</button><br />
-            <button data-handler="wipeConfigHandler" class="button button-clear button-shifted online">Wipe Config</button><br />
-
-          </div>
-
-        </div>
-
-        <div class="column" style="padding-top: 2em;">
-
-          <svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-            <rect x="5" y="5" width="90" height="70" stroke="black" stroke-width="2" fill="#beffa1" rx="10" ry="10" />
-            <line x1="50" y1="90" x2="50" y2="75" stroke="black" stroke-width="2" />
-            <rect x="30" y="90" width="40" height="3" stroke="black" stroke-width="2" fill="#d7e5f0" rx="5" ry="5" />
-          </svg>
-
-            <h3>Output A</h3>
-
+      <div class="online two-columns">
+        
+        <div class="column out-a">
+          <section class="card output">
+            <h3 data-output="0">Output A</h3>
             
               
 
@@ -801,57 +831,21 @@ img {
 
 
 
+<div class="field ">
   
-    
-<label class=""> Screen Count</label>
-
-    <select class="api" data-type="uint32" data-key="11" required>
-    <option disabled selected value></option>
-
-    
-    <option value="1">1</option>
-    
-    <option value="2">2</option>
-    
-    <option value="3">3</option>
-    
-    </select><br />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-  <div class="clearfix">
     <form>
       
-<label class="label-inline"> Speed X=</label>
+<label class=""> Speed</label>
 
-
-      
-<input class="input-inline" type="number" name="aInput12" data-type="int32" data-key="12"
-  onchange="valueChangedHandler(this)"
-
-        readonly oninput="this.form.aRange12.value=this.value" />
-
-      
-<input class="range api" type="range" name="aRange12" data-type="int32" data-key="12"
-  onchange="valueChangedHandler(this)"
-
-        min="1" max="100" oninput="this.form.aInput12.value=this.value" />
+      <output name="shown"></output>
+      <input class="range api" type="range" name="x" data-type="int32" data-key="12" aria-label="Speed"
+        min="1" max="100" oninput="this.form.shown.value=this.value" onchange="speedChangedHandler(this)" />
+      <input class="api" type="hidden" name="y" data-type="int32" data-key="13" />
     </form>
 
-  </div>
-
   
+  <p class="field-help">How fast the cursor moves on this computer.</p>
+</div>
 
             
               
@@ -863,82 +857,7 @@ img {
 
 
 
-  
-  <div class="clearfix">
-    <form>
-      
-<label class="label-inline"> Speed Y=</label>
-
-
-      
-<input class="input-inline" type="number" name="aInput13" data-type="int32" data-key="13"
-  onchange="valueChangedHandler(this)"
-
-        readonly oninput="this.form.aRange13.value=this.value" />
-
-      
-<input class="range api" type="range" name="aRange13" data-type="int32" data-key="13"
-  onchange="valueChangedHandler(this)"
-
-        min="1" max="100" oninput="this.form.aInput13.value=this.value" />
-    </form>
-
-  </div>
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-      
-<label class=""> Border Top</label>
-
-      
-<input class="api" type="text" name="name14" data-type="int32" data-key="14"
-  onchange="valueChangedHandler(this)"
-  />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-      
-<label class=""> Border Bottom</label>
-
-      
-<input class="api" type="text" name="name15" data-type="int32" data-key="15"
-  onchange="valueChangedHandler(this)"
-  />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
+<div class="field ">
   
     
 <label class=""> Operating System</label>
@@ -960,6 +879,8 @@ img {
     </select><br />
 
   
+  <p class="field-help">How to cross between its displays, and which keys lock it when you lock both computers.</p>
+</div>
 
             
               
@@ -971,32 +892,7 @@ img {
 
 
 
-  
-    
-<label class=""> Screen Position</label>
-
-    <select class="api" data-type="uint8" data-key="17" required>
-    <option disabled selected value></option>
-
-    
-    <option value="1">Left</option>
-    
-    <option value="2">Right</option>
-    
-    </select><br />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
+<div class="field ">
   
     
 <label class=""> Cursor Park Position</label>
@@ -1014,6 +910,8 @@ img {
     </select><br />
 
   
+  <p class="field-help">Where the cursor waits, on the right edge, while you use the other computer. Previous keeps its height.</p>
+</div>
 
             
               
@@ -1025,12 +923,26 @@ img {
 
 
 
+<div class="field only-without-layout">
   
     
-<label class=""> Screensaver</label>
+<label class=""> Screen Count</label>
 
+    <select class="api" data-type="uint32" data-key="11" required>
+    <option disabled selected value></option>
+
+    
+    <option value="1">1</option>
+    
+    <option value="2">2</option>
+    
+    <option value="3">3</option>
+    
+    </select><br />
 
   
+  <p class="field-help">How many displays it has, all in a row.</p>
+</div>
 
             
               
@@ -1042,6 +954,102 @@ img {
 
 
 
+<div class="field only-without-layout">
+  
+    
+<label class=""> Screen Position</label>
+
+    <select class="api" data-type="uint8" data-key="17" required>
+    <option disabled selected value></option>
+
+    
+    <option value="1">Left</option>
+    
+    <option value="2">Right</option>
+    
+    </select><br />
+
+  
+  <p class="field-help">Which side of the other computer it is on.</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field only-without-layout">
+  
+      
+<label class=""> Border Top</label>
+
+      
+<input class="api" type="text" name="name14" data-type="int32" data-key="14"
+  onchange="valueChangedHandler(this)"
+  />
+
+  
+  <p class="field-help">Where the other computer's display starts, from 0 (top) to 32767 (bottom).</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field only-without-layout">
+  
+      
+<label class=""> Border Bottom</label>
+
+      
+<input class="api" type="text" name="name15" data-type="int32" data-key="15"
+  onchange="valueChangedHandler(this)"
+  />
+
+  
+  <p class="field-help">Where the other computer's display ends, from 0 (top) to 32767 (bottom).</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field ">
+  
+    <h4>Screensaver</h4>
+
+  
+  
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field screensaver-mode">
   
     
 <label class=""> Mode</label>
@@ -1059,6 +1067,8 @@ img {
     </select><br />
 
   
+  <p class="field-help">Moves the cursor when you stop using this computer. Pong bounces around, Jitter moves a bit every 10 seconds.</p>
+</div>
 
             
               
@@ -1070,6 +1080,7 @@ img {
 
 
 
+<div class="field only-with-screensaver">
   
   <div class="clearfix">
     
@@ -1083,6 +1094,8 @@ img {
   </div>
 
   
+  <p class="field-help">Never on the computer you are using.</p>
+</div>
 
             
               
@@ -1094,6 +1107,7 @@ img {
 
 
 
+<div class="field only-with-screensaver">
   
       
 <label class=""> Idle Time (sec)</label>
@@ -1104,6 +1118,8 @@ img {
   />
 
   
+  <p class="field-help">How long without using it before it starts.</p>
+</div>
 
             
               
@@ -1115,6 +1131,7 @@ img {
 
 
 
+<div class="field only-with-screensaver">
   
       
 <label class=""> Max Time (sec)</label>
@@ -1125,20 +1142,77 @@ img {
   />
 
   
+  <p class="field-help">How long it runs, 0 for no limit.</p>
+</div>
 
             
+          </section>
 
+          
+          
+          <section class="card" id="settingsKeyboard">
+            <h3>Keyboard</h3>
+            
+              
+
+
+
+
+
+
+
+
+<div class="field ">
+  
+  <div class="clearfix">
+    
+<label class="label-inline"> KBD LED as Indicator</label>
+
+    
+<input class="api" type="checkbox" name="name73" data-type="uint8" data-key="73"
+  onchange="valueChangedHandler(this)"
+  />
+
+  </div>
+
+  
+  <p class="field-help">The Caps Lock light shows which computer is active instead: on for board B, off for board A.</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field ">
+  
+  <div class="clearfix">
+    
+<label class="label-inline"> Force KBD Boot Protocol</label>
+
+    
+<input class="api" type="checkbox" name="name72" data-type="uint8" data-key="72"
+  onchange="valueChangedHandler(this)"
+  />
+
+  </div>
+
+  
+  <p class="field-help">A simpler protocol, only for keyboards that don't work otherwise.</p>
+</div>
+
+            
+          </section>
         </div>
-        <div class="column" style="padding-top: 2em;">
-
-          <svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-            <rect x="5" y="5" width="90" height="70" stroke="black" stroke-width="2" fill="#beffa1" rx="10" ry="10" />
-            <line x1="50" y1="90" x2="50" y2="75" stroke="black" stroke-width="2" />
-            <rect x="30" y="90" width="40" height="3" stroke="black" stroke-width="2" fill="#d7e5f0" rx="5" ry="5" />
-          </svg>
-
-            <h3>Output B</h3>
-
+        
+        <div class="column out-b">
+          <section class="card output">
+            <h3 data-output="1">Output B</h3>
             
               
 
@@ -1149,57 +1223,21 @@ img {
 
 
 
+<div class="field ">
   
-    
-<label class=""> Screen Count</label>
-
-    <select class="api" data-type="uint32" data-key="41" required>
-    <option disabled selected value></option>
-
-    
-    <option value="1">1</option>
-    
-    <option value="2">2</option>
-    
-    <option value="3">3</option>
-    
-    </select><br />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-  <div class="clearfix">
     <form>
       
-<label class="label-inline"> Speed X=</label>
+<label class=""> Speed</label>
 
-
-      
-<input class="input-inline" type="number" name="aInput42" data-type="int32" data-key="42"
-  onchange="valueChangedHandler(this)"
-
-        readonly oninput="this.form.aRange42.value=this.value" />
-
-      
-<input class="range api" type="range" name="aRange42" data-type="int32" data-key="42"
-  onchange="valueChangedHandler(this)"
-
-        min="1" max="100" oninput="this.form.aInput42.value=this.value" />
+      <output name="shown"></output>
+      <input class="range api" type="range" name="x" data-type="int32" data-key="42" aria-label="Speed"
+        min="1" max="100" oninput="this.form.shown.value=this.value" onchange="speedChangedHandler(this)" />
+      <input class="api" type="hidden" name="y" data-type="int32" data-key="43" />
     </form>
 
-  </div>
-
   
+  <p class="field-help">How fast the cursor moves on this computer.</p>
+</div>
 
             
               
@@ -1211,82 +1249,7 @@ img {
 
 
 
-  
-  <div class="clearfix">
-    <form>
-      
-<label class="label-inline"> Speed Y=</label>
-
-
-      
-<input class="input-inline" type="number" name="aInput43" data-type="int32" data-key="43"
-  onchange="valueChangedHandler(this)"
-
-        readonly oninput="this.form.aRange43.value=this.value" />
-
-      
-<input class="range api" type="range" name="aRange43" data-type="int32" data-key="43"
-  onchange="valueChangedHandler(this)"
-
-        min="1" max="100" oninput="this.form.aInput43.value=this.value" />
-    </form>
-
-  </div>
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-      
-<label class=""> Border Top</label>
-
-      
-<input class="api" type="text" name="name44" data-type="int32" data-key="44"
-  onchange="valueChangedHandler(this)"
-  />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-      
-<label class=""> Border Bottom</label>
-
-      
-<input class="api" type="text" name="name45" data-type="int32" data-key="45"
-  onchange="valueChangedHandler(this)"
-  />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
+<div class="field ">
   
     
 <label class=""> Operating System</label>
@@ -1308,6 +1271,8 @@ img {
     </select><br />
 
   
+  <p class="field-help">How to cross between its displays, and which keys lock it when you lock both computers.</p>
+</div>
 
             
               
@@ -1319,32 +1284,7 @@ img {
 
 
 
-  
-    
-<label class=""> Screen Position</label>
-
-    <select class="api" data-type="uint8" data-key="47" required>
-    <option disabled selected value></option>
-
-    
-    <option value="1">Left</option>
-    
-    <option value="2">Right</option>
-    
-    </select><br />
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
+<div class="field ">
   
     
 <label class=""> Cursor Park Position</label>
@@ -1362,6 +1302,8 @@ img {
     </select><br />
 
   
+  <p class="field-help">Where the cursor waits, on the right edge, while you use the other computer. Previous keeps its height.</p>
+</div>
 
             
               
@@ -1373,12 +1315,26 @@ img {
 
 
 
+<div class="field only-without-layout">
   
     
-<label class=""> Screensaver</label>
+<label class=""> Screen Count</label>
 
+    <select class="api" data-type="uint32" data-key="41" required>
+    <option disabled selected value></option>
+
+    
+    <option value="1">1</option>
+    
+    <option value="2">2</option>
+    
+    <option value="3">3</option>
+    
+    </select><br />
 
   
+  <p class="field-help">How many displays it has, all in a row.</p>
+</div>
 
             
               
@@ -1390,6 +1346,102 @@ img {
 
 
 
+<div class="field only-without-layout">
+  
+    
+<label class=""> Screen Position</label>
+
+    <select class="api" data-type="uint8" data-key="47" required>
+    <option disabled selected value></option>
+
+    
+    <option value="1">Left</option>
+    
+    <option value="2">Right</option>
+    
+    </select><br />
+
+  
+  <p class="field-help">Which side of the other computer it is on.</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field only-without-layout">
+  
+      
+<label class=""> Border Top</label>
+
+      
+<input class="api" type="text" name="name44" data-type="int32" data-key="44"
+  onchange="valueChangedHandler(this)"
+  />
+
+  
+  <p class="field-help">Where the other computer's display starts, from 0 (top) to 32767 (bottom).</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field only-without-layout">
+  
+      
+<label class=""> Border Bottom</label>
+
+      
+<input class="api" type="text" name="name45" data-type="int32" data-key="45"
+  onchange="valueChangedHandler(this)"
+  />
+
+  
+  <p class="field-help">Where the other computer's display ends, from 0 (top) to 32767 (bottom).</p>
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field ">
+  
+    <h4>Screensaver</h4>
+
+  
+  
+</div>
+
+            
+              
+
+
+
+
+
+
+
+
+<div class="field screensaver-mode">
   
     
 <label class=""> Mode</label>
@@ -1407,6 +1459,8 @@ img {
     </select><br />
 
   
+  <p class="field-help">Moves the cursor when you stop using this computer. Pong bounces around, Jitter moves a bit every 10 seconds.</p>
+</div>
 
             
               
@@ -1418,6 +1472,7 @@ img {
 
 
 
+<div class="field only-with-screensaver">
   
   <div class="clearfix">
     
@@ -1431,6 +1486,8 @@ img {
   </div>
 
   
+  <p class="field-help">Never on the computer you are using.</p>
+</div>
 
             
               
@@ -1442,6 +1499,7 @@ img {
 
 
 
+<div class="field only-with-screensaver">
   
       
 <label class=""> Idle Time (sec)</label>
@@ -1452,6 +1510,8 @@ img {
   />
 
   
+  <p class="field-help">How long without using it before it starts.</p>
+</div>
 
             
               
@@ -1463,6 +1523,7 @@ img {
 
 
 
+<div class="field only-with-screensaver">
   
       
 <label class=""> Max Time (sec)</label>
@@ -1473,24 +1534,16 @@ img {
   />
 
   
+  <p class="field-help">How long it runs, 0 for no limit.</p>
+</div>
 
             
+          </section>
 
-        </div>
-
-      </div>
-
-      <div class="row">
-        <div class="column column-20" style="background-color: #d7e5f0; margin-right: 2em;">
-        </div>
-        <div class="column-20" style="background-color: #d7e5f0;">
-        </div>
-
-        <div class="column">
-
-
-          <h3>Common Config</h3>
-
+          
+          
+          <section class="card" id="settingsMouse">
+            <h3>Mouse</h3>
             
               
 
@@ -1501,95 +1554,7 @@ img {
 
 
 
-  
-    
-<label class=""> Mouse</label>
-
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-  <div class="clearfix">
-    
-<label class="label-inline"> Force Mouse Boot Mode</label>
-
-    
-<input class="api" type="checkbox" name="name71" data-type="uint8" data-key="71"
-  onchange="valueChangedHandler(this)"
-  />
-
-  </div>
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-  <div class="clearfix">
-    
-<label class="label-inline"> Enable Acceleration</label>
-
-    
-<input class="api" type="checkbox" name="name75" data-type="uint8" data-key="75"
-  onchange="valueChangedHandler(this)"
-  />
-
-  </div>
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
-  
-  <div class="clearfix">
-    
-<label class="label-inline"> Gaming Mode Default ON</label>
-
-    
-<input class="api" type="checkbox" name="name83" data-type="uint8" data-key="83"
-  onchange="valueChangedHandler(this)"
-  />
-
-  </div>
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
+<div class="field ">
   
   <div class="clearfix">
     <form>
@@ -1613,6 +1578,8 @@ img {
   </div>
 
   
+  <p class="field-help">How hard to push against the edge to cross to the other computer, 0 crosses right away.</p>
+</div>
 
             
               
@@ -1624,36 +1591,22 @@ img {
 
 
 
-  
-    
-<label class=""> Keyboard</label>
-
-
-  
-
-            
-              
-
-
-
-
-
-
-
-
+<div class="field ">
   
   <div class="clearfix">
     
-<label class="label-inline"> Force KBD Boot Protocol</label>
+<label class="label-inline"> Enable Acceleration</label>
 
     
-<input class="api" type="checkbox" name="name72" data-type="uint8" data-key="72"
+<input class="api" type="checkbox" name="name75" data-type="uint8" data-key="75"
   onchange="valueChangedHandler(this)"
   />
 
   </div>
 
   
+  <p class="field-help">Fast movements take the cursor further.</p>
+</div>
 
             
               
@@ -1665,19 +1618,22 @@ img {
 
 
 
+<div class="field ">
   
   <div class="clearfix">
     
-<label class="label-inline"> KBD LED as Indicator</label>
+<label class="label-inline"> Gaming Mode Default ON</label>
 
     
-<input class="api" type="checkbox" name="name73" data-type="uint8" data-key="73"
+<input class="api" type="checkbox" name="name83" data-type="uint8" data-key="83"
   onchange="valueChangedHandler(this)"
   />
 
   </div>
 
   
+  <p class="field-help">Start in gaming mode: the cursor doesn't cross to the other computer.</p>
+</div>
 
             
               
@@ -1689,22 +1645,71 @@ img {
 
 
 
+<div class="field ">
   
   <div class="clearfix">
     
-<label class="label-inline"> Enforce Ports</label>
+<label class="label-inline"> Force Mouse Boot Mode</label>
 
     
-<input class="api" type="checkbox" name="name76" data-type="uint8" data-key="76"
+<input class="api" type="checkbox" name="name71" data-type="uint8" data-key="71"
   onchange="valueChangedHandler(this)"
   />
 
   </div>
 
   
+  <p class="field-help">A simpler protocol, only for mice that don't work otherwise.</p>
+</div>
 
             
-              
+          </section>
+        </div>
+        
+      </div>
+    </section>
+
+    <section role="tabpanel" id="panelRemaps" aria-labelledby="tabRemaps" hidden>
+      <header class="save-bar">
+        <h2>Remap keys and buttons</h2>
+        <div class="online">
+          <span id="remapStatus" role="status"></span>
+          <button type="button" class="button" id="remapSave">Save remaps</button>
+        </div>
+      </header>
+
+      
+
+<div class="layout online" id="remaps">
+  <p class="layout-hint">Turn any key, mouse button, wheel movement or combination into another one. Click “Press it” and press them all together, or
+    add them from the list. It detects the actual keys, no matter what they are remapped to.</p>
+
+  <div id="captureBanner" role="status" hidden>
+    <strong>Remaps are off while detecting.</strong> Press the keys or mouse buttons, or move the wheel, then release them.
+    To cancel, wait <span id="captureSeconds"></span> s.
+  </div>
+
+  <div id="remapList"></div>
+  <div id="remapWarnings"></div>
+
+  <button type="button" class="button" id="remapAdd">Add remap</button>
+</div>
+    </section>
+
+    <section role="tabpanel" id="panelDevice" aria-labelledby="tabDevice" hidden>
+      <header class="save-bar">
+        <h2>Device</h2>
+        <div class="online">
+          <span id="deviceStatus" role="status"></span>
+          <button type="button" class="button" data-save-settings="deviceStatus">Save settings</button>
+        </div>
+      </header>
+
+      <div class="online two-columns">
+        <section class="card">
+          <h3>Firmware</h3>
+          
+            
 
 
 
@@ -1713,6 +1718,62 @@ img {
 
 
 
+<div class="field ">
+  
+    
+<label class=""> Running FW version</label>
+
+    
+<input class="api" type="text" name="name78" data-type="uint16" data-key="78"
+  onchange="valueChangedHandler(this)"
+ data-fw-ver readonly />
+
+  
+  
+</div>
+
+          
+            
+
+
+
+
+
+
+
+
+<div class="field ">
+  
+    
+<label class="label-inline"> Running FW checksum:</label>
+
+    
+<input class="content api" type="text" name="name79" data-type="uint32" data-key="79"
+  onchange="valueChangedHandler(this)"
+ data-hex readonly />
+
+  
+  
+</div>
+
+          
+          <button type="button" class="button button-outline" data-handler="readHandler">Read again</button>
+          <button type="button" class="button button-clear" data-handler="wipeConfigHandler">Wipe config…</button>
+        </section>
+
+        <section class="card">
+          <h3>Boards</h3>
+          
+            
+
+
+
+
+
+
+
+
+<div class="field ">
   
     
 <label class=""> Onboard LED</label>
@@ -1734,14 +1795,8 @@ img {
     </select><br />
 
   
-
-            
-
-          <input type="submit" value="Save" id="submitButton">
-        </div>
-
-        <div class="column">
-          <h3>Device Status</h3>
+  <p class="field-help">What the light on the boards shows.</p>
+</div>
 
           
             
@@ -1753,50 +1808,47 @@ img {
 
 
 
+<div class="field ">
   
+  <div class="clearfix">
     
-<label class=""> Running FW version</label>
+<label class="label-inline"> Enforce Ports</label>
 
     
-<input class="api" type="text" name="name78" data-type="uint16" data-key="78"
+<input class="api" type="checkbox" name="name76" data-type="uint8" data-key="76"
   onchange="valueChangedHandler(this)"
- data-fw-ver readonly />
+  />
+
+  </div>
 
   
+  <p class="field-help">Only accept a keyboard on board A and a mouse on board B.</p>
+</div>
 
           
-            
-
-
-
-
-
-
-
-
-  
-    
-<label class="label-inline"> Running FW checksum:</label>
-
-    
-<input class="content api" type="text" name="name79" data-type="uint32" data-key="79"
-  onchange="valueChangedHandler(this)"
- data-hex readonly />
-
-  
-
-          
-
-        </div>
-
+          <button type="button" class="button button-outline" data-handler="blinkHandler">Blink this one</button>
+          <button type="button" class="button button-outline" data-handler="blinkBothHandler">Blink both</button>
+        </section>
       </div>
-    </div>
     </section>
-  </main>
+  </div></main>
+
+  <dialog id="confirmDialog">
+    <form method="dialog">
+      <h4 id="confirmTitle"></h4>
+      <ul id="confirmList"></ul>
+      <button class="button" value="cancel" autofocus>Cancel</button>
+      <button class="button button-outline" value="yes" id="confirmYes"></button>
+    </form>
+  </dialog>
 
   <script>
   const mgmtReportId = 6;
 var device;
+
+const el = id => document.getElementById(id);
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const packetType = {
   keyboardReportMsg: 1, mouseReportMsg: 2, outputSelectMsg: 3, firmwareUpgradeMsg: 4, switchLockMsg: 7,
@@ -1874,33 +1926,101 @@ function packValue(element, key, dataType, buffer) {
   return new Uint8Array(buffer);
 }
 
-window.addEventListener('load', function () {
-  if (!("hid" in navigator)) {
-    document.getElementById('warning').style.display = 'block';
-  }
+if (!('hid' in navigator)) el('warning').hidden = false;
 
-  this.document.getElementById('menu-buttons').addEventListener('click', function (event) {
-    window[event.target.dataset.handler]();
-  })
+el('connectButton').addEventListener('click', () => connectHandler());
+el('exitButton').addEventListener('click', () => rebootHandler());
+document.querySelectorAll('[data-save-settings]').forEach(button => button.addEventListener('click', () => saveHandler(button.dataset.saveSettings)));
+document.querySelectorAll('[data-handler]').forEach(button => button.addEventListener('click', () => window[button.dataset.handler]()));
+
+/* The save buttons stick right below the header, which takes several lines on a narrow window */
+new ResizeObserver(([entry]) => document.documentElement.style.setProperty('--top-height', `${entry.target.offsetHeight}px`))
+  .observe(document.querySelector('.top'));
+
+/* Tabs, also with the arrow keys */
+const tabs = [...document.querySelectorAll('[role=tab]')];
+
+function selectTab(tab) {
+  for (const t of tabs) {
+    t.setAttribute('aria-selected', t === tab);
+    t.tabIndex = t === tab ? 0 : -1;
+    el(t.getAttribute('aria-controls')).hidden = t !== tab;
+  }
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const other = tabs[(i + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    selectTab(other);
+    other.focus();
+  });
 });
 
-document.getElementById('submitButton').addEventListener('click', async () => { await saveHandler(); });
+/* Outputs are called after what is plugged into their board. We only know once connected: the
+   board that got the hotkey is the one with the keyboard. */
+let deviceValues = {}, outputNames = ['A', 'B'];
+const outName = o => `Output ${outputNames[o]}`;
+const thisOutput = () => deviceValues[86] || 0;
+
+function showDevice() {
+  const isConnected = !!(device && device.opened), here = thisOutput();
+
+  outputNames = ['A', 'B'];
+  if (isConnected) {
+    outputNames[here] = deviceValues[85] ? 'keyboard' : 'mouse';
+    outputNames[1 - here] = deviceValues[85] ? 'mouse' : 'keyboard';
+  }
+  el('deviceName').textContent = isConnected ? outputNames[here] : 'Config';
+  document.title = `DeskHopper ${el('deviceName').textContent}`;
+  document.querySelectorAll('[data-output]').forEach(e => { e.textContent = outName(e.dataset.output); });
+
+  const columns = document.querySelectorAll('.column');
+  columns[Math.max(0, outputNames.indexOf('keyboard'))].append(el('settingsKeyboard'));
+  columns[isConnected ? outputNames.indexOf('mouse') : 1].append(el('settingsMouse'));
+
+  document.body.classList.toggle('is-connected', isConnected);
+  el('connection').textContent = isConnected ? 'Connected' : 'Not connected';
+  el('connectButton').hidden = isConnected;
+  el('exitButton').hidden = !isConnected;
+}
+
+/* Explain the consequences and call 'action' if the user agrees */
+function askFirst(title, consequences, yes, action) {
+  const dialog = el('confirmDialog');
+  el('confirmTitle').textContent = title;
+  el('confirmList').innerHTML = consequences.map(c => `<li>${escapeHtml(c)}</li>`).join('');
+  el('confirmYes').textContent = yes;
+  dialog.returnValue = '';
+  dialog.onclose = () => { if (dialog.returnValue === 'yes') action(); };
+  dialog.showModal();
+}
 
 async function connectHandler() {
   if (device && device.opened)
     return;
 
-  var devices = await navigator.hid.requestDevice({
+  const devices = await navigator.hid.requestDevice({
     filters: [{ vendorId: 0x2e8a, productId: 0x107c, usagePage: 0xff00, usage: 0x10 }]
   });
+  if (!devices.length)
+    return;
 
   device = devices[0];
-  device.open().then(async () => {
-    device.addEventListener('inputreport', handleInputReport);
-    document.querySelectorAll('.online').forEach(element => { element.style.opacity = 1.0; });
-    await readHandler();
-  });
+  await device.open();
+  device.addEventListener('inputreport', handleInputReport);
+  await readHandler();
 }
+
+/* Unplugged, or out of config mode */
+navigator.hid?.addEventListener?.('disconnect', event => {
+  if (event.device !== device) return;
+  device = undefined;
+  stopCapture();
+  showDevice();
+  renderLayout();
+  renderRemaps();
+});
 
 async function blinkHandler() {
   await sendReport(packetType.flashLedMsg, []);
@@ -1955,41 +2075,41 @@ function updateElement(key, event) {
       setValue(element, parseInt(value).toString(16));
 
     if (element.hasAttribute('data-fw-ver')) {
-      /* u16 version = major * 1000 + minor + 100; */
-      const major = Math.floor((value - 100) / 1000);
-      const minor = (value - 100) % 1000;
-      setValue(element, `v${major}.${minor}`);
+      /* u16 version = major * 10000 + minor * 100 + patch + 100, see CMakeLists.txt */
+      const version = value - 100;
+      setValue(element, `v${Math.floor(version / 10000)}.${Math.floor(version / 100) % 100}.${version % 100}`);
     }
   }
 }
 
 async function readHandler() {
   if (!device || !device.opened)
-    await connectHandler();
+    return connectHandler();
 
+  deviceValues = {};
   await sendReport(packetType.getValAllMsg);
 
-  /* The layout starts from the values above if there is none stored */
-  await wait(300);
+  /* The last one to arrive. The layout starts from these values if there is none stored. */
+  await waitFor(() => 86 in deviceValues, 2000);
+  showDevice();
   await readLayout();
+  await readRemaps();
 }
 
 async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleLayoutReport(data))
+  if (handleBlockReport(data) || handleCaptureReport(data))
     return;
 
+  deviceValues[key] = event.data.getUint32(4, true);
   updateElement(key, event);
 }
 
 async function rebootHandler() {
-  await sendReport(packetType.rebootMsg);
-}
-
-async function enterBootloaderHandler() {
-  await sendReport(packetType.firmwareUpgradeMsg, true, true);
+  /* Both boards are in configuration mode */
+  await sendReport(packetType.rebootMsg, [], true);
 }
 
 async function valueChangedHandler(element) {
@@ -2010,11 +2130,24 @@ async function valueChangedHandler(element) {
   }
 }
 
-async function saveHandler() {
+/* The absolute range is the same for both axes but displays are wider than tall, so moving the
+   same distance takes 16:9 more vertically. The firmware corrects it for each display. */
+async function speedChangedHandler(element) {
+  const vertical = element.form.y;
+  vertical.value = Math.round(element.value * 16 / 9);
+  await valueChangedHandler(element);
+  await valueChangedHandler(vertical);
+}
+
+/* Its other settings only make sense when it's enabled */
+document.querySelectorAll('.screensaver-mode select').forEach(select => select.addEventListener('input', () =>
+  select.closest('.output').classList.toggle('has-screensaver', Number(select.value) > 0)));
+
+async function saveHandler(statusId) {
   const elements = document.querySelectorAll('.api');
 
   if (!device || !device.opened)
-    return;
+    return showStatus(statusId, 'Connect to the device first.', true);
 
   for (const element of elements) {
     var origValue = element.getAttribute('fetched-value')
@@ -2026,34 +2159,30 @@ async function saveHandler() {
       await valueChangedHandler(element);
   }
   await sendReport(packetType.saveConfigMsg, [], true);
+  showStatus(statusId, 'Sent to both boards.');
 }
 
-async function wipeConfigHandler() {
-  await sendReport(packetType.wipeConfigMsg, [], true);
+function wipeConfigHandler() {
+  askFirst('Wipe the whole configuration?', [
+    'The settings of both outputs go back to their defaults, on both boards.',
+    'The display layout and the key remaps are deleted too.',
+    'It can\'t be undone.',
+  ], 'Wipe config', async () => {
+    await sendReport(packetType.wipeConfigMsg, [], true);
+    await wait(500);
+    await readHandler();
+  });
 }
   /* ============================================================================
- *  Display layout editor. Desk positions and sizes are in mm, x to the right, y down.
- *  Has to match src/include/layout.h and the "Blocks" section of src/include/protocol.h
+ *  Blocks: settings too big for a single value, sent in chunks to both boards.
+ *  Has to match the "Blocks" section of src/include/protocol.h
  * ==========================================================================*/
-const LAYOUT = {
-  magic: 0x54554F4C, version: 1, size: 252, header: 8, entry: 30, nameLen: 12,
-  maxDisplays: 8, maxPerOutput: 4, flagMain: 1, flagFixed: 2, chunk: 6, statusChunk: 0x3f,
-};
+const BLOCK = { layout: 0, keymap: 1, size: 252, chunk: 6, statusChunk: 0x3f };
 const blockMsg = { set: 26, get: 27, save: 28, status: 29 };
-const layoutErrors = { 2: 'bad header', 3: 'bad checksum', 4: 'a display is not valid' };
-const TOUCH = 6;       /* mm, same as DESK_TOLERANCE in the firmware */
-const SNAP = 30;       /* mm */
-const OS_MACOS = 2;
+const blockErrors = { 2: 'bad header', 3: 'bad checksum', 4: 'bad contents', 5: 'it is updating its firmware, try again in a minute' };
 
-let displays = [];     /* {name, x, y, w, h, osW, osH, out, main, fixed: [x, y] or null} */
-let selected = null, drag = null, deskView = null;
-let layoutChunks = null, layoutReplies = {};
+let blockChunks = null, blockReplies = {};
 
-const el = id => document.getElementById(id);
-const escapeHtml = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const outName = o => `Output ${'AB'[o]}`;
-const osValue = o => Number(document.querySelector(`[data-key="${o ? 46 : 16}"]`).value);
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function crc32(bytes) {
   let crc = ~0;
@@ -2064,6 +2193,100 @@ function crc32(bytes) {
   return ~crc >>> 0;
 }
 
+/* All blocks start with magic, version and count, and have a checksum at the end */
+function newBlock(magic, count) {
+  const bytes = new Uint8Array(BLOCK.size), view = new DataView(bytes.buffer);
+  view.setUint32(0, magic, true);
+  bytes[4] = 1;
+  bytes[5] = count;
+  return bytes;
+}
+
+const blockChecksum = bytes => crc32(bytes.subarray(0, BLOCK.size - 4));
+
+function isValidBlock(bytes, magic) {
+  const view = new DataView(bytes.buffer);
+  return view.getUint32(0, true) === magic && bytes[4] === 1 && view.getUint32(BLOCK.size - 4, true) === blockChecksum(bytes);
+}
+
+function showStatus(id, text, isError = false) {
+  el(id).textContent = text;
+  el(id).className = isError ? 'layout-error' : '';
+}
+
+async function waitFor(condition, ms) {
+  for (const end = Date.now() + ms; Date.now() < end && !condition();) await wait(20);
+  return condition();
+}
+
+/* Returns true if the report was about a block */
+function handleBlockReport(data) {
+  if (data[2] === blockMsg.get) {
+    blockChunks?.set(data[3], data.slice(4, 4 + BLOCK.chunk));
+    return true;
+  }
+  if (data[2] === blockMsg.status) {
+    blockReplies[data[5]] = { block: data[3], status: data[4], crc: new DataView(data.buffer, data.byteOffset + 6, 4).getUint32(0, true) };
+    return true;
+  }
+  return false;
+}
+
+async function readBlock(block) {
+  const total = BLOCK.size / BLOCK.chunk, bytes = new Uint8Array(BLOCK.size);
+  blockChunks = new Map();
+  for (let i = 0; i < total; i++) await sendReport(blockMsg.get, [block << 6 | i]);
+  await waitFor(() => blockChunks.size === total, 2000);
+
+  blockChunks.forEach((chunk, i) => bytes.set(chunk, (i & 0x3f) * BLOCK.chunk));
+  blockChunks = null;
+  return bytes;
+}
+
+/* Send it to both boards and check what they are using afterwards. Shows how it went. */
+async function writeBlock(block, bytes, statusId) {
+  if (!device || !device.opened) return showStatus(statusId, 'Connect to the device first.', true);
+
+  const crc = blockChecksum(bytes), isEmpty = !bytes[5];
+  new DataView(bytes.buffer).setUint32(BLOCK.size - 4, crc, true);
+
+  showStatus(statusId, 'Saving...');
+  blockReplies = {};
+  for (let i = 0; i < BLOCK.size / BLOCK.chunk; i++) {
+    await sendReport(blockMsg.set, [block << 6 | i, ...bytes.subarray(i * BLOCK.chunk, (i + 1) * BLOCK.chunk)], true);
+    await wait(3);
+  }
+  await sendReport(blockMsg.save, [block], true);
+  await waitFor(() => blockReplies[0] && blockReplies[1], 3000);
+
+  const problems = [0, 1].map(o => {
+    const reply = blockReplies[o];
+    if (!reply || reply.block !== block) return `${outName(o)}'s board did not answer, does it have the same firmware?`;
+    if (reply.status > 1) return `${outName(o)}'s board rejected it: ${blockErrors[reply.status] || reply.status}.`;
+    return reply.crc === (isEmpty ? 0 : crc) ? '' : `${outName(o)}'s board has something different.`;
+  }).filter(Boolean);
+
+  if (problems.length) showStatus(statusId, problems.join(' '), true);
+  else {
+    if (block === BLOCK.layout) showLayoutInUse(!isEmpty);
+    showStatus(statusId, isEmpty ? 'Not in use any more, on both boards.' : 'Saved on both boards, already in use.');
+  }
+}
+  /* ============================================================================
+ *  Display layout editor. Desk positions and sizes are in mm, x to the right, y down.
+ *  Has to match src/include/layout.h
+ * ==========================================================================*/
+const LAYOUT = {
+  magic: 0x54554F4C, header: 8, entry: 30, nameLen: 12, maxDisplays: 8, maxPerOutput: 4, flagMain: 1, flagFixed: 2,
+};
+const TOUCH = 6;       /* mm, same as DESK_TOLERANCE in the firmware */
+const SNAP = 30;       /* mm */
+const OS_MACOS = 2;
+
+let displays = [];     /* {name, x, y, w, h, osW, osH, out, main, fixed: [x, y] or null} */
+let selected = null, drag = null, deskView = null;
+
+const osValue = o => Number(document.querySelector(`[data-key="${o ? 46 : 16}"]`).value);
 const diagonal = d => Math.round(Math.hypot(d.w, d.h) / 2.54) / 10;
 
 function resize(d, inches) {
@@ -2176,10 +2399,7 @@ function checkLayout() {
 /* --------------------------------------------------------- Device format */
 
 function encodeLayout(list) {
-  const bytes = new Uint8Array(LAYOUT.size), view = new DataView(bytes.buffer);
-  view.setUint32(0, LAYOUT.magic, true);
-  bytes[4] = LAYOUT.version;
-  bytes[5] = list.length;
+  const bytes = newBlock(LAYOUT.magic, list.length), view = new DataView(bytes.buffer);
 
   const pos = new Map([...osArrangement(0), ...osArrangement(1)]);
   list.forEach((d, i) => {
@@ -2192,14 +2412,12 @@ function encodeLayout(list) {
     while (encoded.length > LAYOUT.nameLen) encoded = new TextEncoder().encode(name = [...name].slice(0, -1).join(''));
     bytes.set(encoded, at + 18);
   });
-  view.setUint32(LAYOUT.size - 4, crc32(bytes.subarray(0, LAYOUT.size - 4)), true);
   return bytes;
 }
 
 function decodeLayout(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  if (view.getUint32(0, true) !== LAYOUT.magic || bytes[4] !== LAYOUT.version || bytes[5] > LAYOUT.maxDisplays) return null;
-  if (view.getUint32(LAYOUT.size - 4, true) !== crc32(bytes.subarray(0, LAYOUT.size - 4))) return null;
+  const view = new DataView(bytes.buffer);
+  if (!isValidBlock(bytes, LAYOUT.magic) || bytes[5] > LAYOUT.maxDisplays) return null;
 
   return Array.from({ length: bytes[5] }, (_, i) => {
     const at = LAYOUT.header + i * LAYOUT.entry, name = bytes.subarray(at + 18, at + 30), end = name.indexOf(0);
@@ -2215,41 +2433,22 @@ function decodeLayout(bytes) {
 
 /* --------------------------------------------------------------- Transfer */
 
-/* Returns true if the report was about the layout */
-function handleLayoutReport(data) {
-  if (data[2] === blockMsg.get) {
-    layoutChunks?.set(data[3] & 0x3f, data.slice(4, 4 + LAYOUT.chunk));
-    return true;
-  }
-  if (data[2] === blockMsg.status) {
-    layoutReplies[data[5]] = { status: data[4], crc: new DataView(data.buffer, data.byteOffset + 6, 4).getUint32(0, true) };
-    return true;
-  }
-  return false;
-}
-
-async function waitFor(condition, ms) {
-  for (const end = Date.now() + ms; Date.now() < end && !condition();) await wait(20);
-  return condition();
+/* The layout replaces some of the settings below */
+function showLayoutInUse(isInUse) {
+  document.body.classList.toggle('has-layout', isInUse);
 }
 
 async function readLayout() {
-  const total = LAYOUT.size / LAYOUT.chunk;
-  layoutChunks = new Map();
-  for (let i = 0; i < total; i++) await sendReport(blockMsg.get, [i]);
-  await waitFor(() => layoutChunks.size === total, 2000);
+  const stored = decodeLayout(await readBlock(BLOCK.layout));
 
-  const bytes = new Uint8Array(LAYOUT.size);
-  layoutChunks.forEach((chunk, i) => bytes.set(chunk, i * LAYOUT.chunk));
-  const stored = layoutChunks.size === total && decodeLayout(bytes);
-  layoutChunks = null;
+  showLayoutInUse(!!(stored && stored.length));
 
   if (stored && stored.length) {
     displays = stored;
-    layoutStatus('In use, read from the device.');
+    showStatus('layoutStatus', 'In use, read from the device.');
   } else {
     displays = layoutFromOutputs();
-    layoutStatus('Not in use yet: this is a starting point from the settings below.');
+    showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings below.');
   }
   selected = null;
   renderLayout();
@@ -2271,33 +2470,50 @@ function layoutFromOutputs() {
   return list;
 }
 
-async function writeLayout(list) {
-  if (!device || !device.opened) return layoutStatus('Connect to the device first.', true);
+/* -------------------------------------------------------------- Detection */
 
-  const bytes = encodeLayout(list), crc = list.length ? new DataView(bytes.buffer).getUint32(LAYOUT.size - 4, true) : 0;
-  layoutStatus('Saving...');
-  layoutReplies = {};
-  for (let i = 0; i < LAYOUT.size / LAYOUT.chunk; i++) {
-    await sendReport(blockMsg.set, [i, ...bytes.subarray(i * LAYOUT.chunk, (i + 1) * LAYOUT.chunk)], true);
-    await wait(3);
+/* Chrome knows the resolution and the arrangement of this computer's displays, only the size
+   and the place on the desk are missing. Keeps those if they were there already. */
+async function detectDisplays() {
+  if (!device || !device.opened) return showStatus('layoutStatus', 'Connect to the device first.', true);
+
+  let screens;
+  try {
+    screens = [...(await window.getScreenDetails()).screens];
+  } catch (error) {
+    return showStatus('layoutStatus', 'The browser did not allow it, add the displays by hand.', true);
   }
-  await sendReport(blockMsg.save, [0], true);
-  await waitFor(() => layoutReplies[0] && layoutReplies[1], 3000);
 
-  const problems = [0, 1].map(o => {
-    const reply = layoutReplies[o];
-    if (!reply) return `${outName(o)}'s board did not answer, does it have the same firmware?`;
-    if (reply.status > 1) return `${outName(o)}'s board rejected it: ${layoutErrors[reply.status] || reply.status}.`;
-    return reply.crc === crc ? '' : `${outName(o)}'s board has a different layout.`;
-  }).filter(Boolean);
+  const out = thisOutput(), others = displays.filter(d => d.out !== out), mine = displays.filter(d => d.out === out);
+  const main = screens.find(s => s.isPrimary) || screens[0];
+  let isNew = false;
 
-  if (problems.length) layoutStatus(problems.join(' '), true);
-  else layoutStatus(list.length ? 'Saved on both boards, already in use.' : 'Not in use any more, on both boards.');
-}
+  const found = screens.slice(0, LAYOUT.maxPerOutput).map((s, i) => {
+    const at = [s.left - main.left, s.top - main.top], same = d => d.osW === s.width && d.osH === s.height;
+    const positions = osArrangement(out);
+    const old = mine.find(d => same(d) && positions.get(d)?.x === at[0] && positions.get(d)?.y === at[1])
+      || mine.find(d => d.name === s.label.slice(0, LAYOUT.nameLen)) || mine.find(same);
+    if (old) mine.splice(mine.indexOf(old), 1);
+    else isNew = true;
 
-function layoutStatus(text, isError = false) {
-  el('layoutStatus').textContent = text;
-  el('layoutStatus').className = isError ? 'layout-error' : '';
+    const d = old || newDisplay(s.label.slice(0, LAYOUT.nameLen) || `${'AB'[out]}${i + 1}`, out);
+    return { d, old, set: { osW: s.width, osH: s.height, main: s === main, fixed: s === main ? null : at } };
+  });
+
+  /* Without a place on the desk, start from the arrangement in the OS at a common scale */
+  const mm = 0.27, right = Math.max(0, ...others.map(d => d.x + d.w)), left = Math.min(...found.map(({ set }) => set.fixed ? set.fixed[0] : 0));
+  for (const { d, set } of found) {
+    Object.assign(d, set);
+    const [x, y] = d.fixed || [0, 0];
+    if (isNew) Object.assign(d, { x: right + Math.round((x - left) * mm), y: Math.round(y * mm), w: Math.round(d.osW * mm), h: Math.round(d.osH * mm) });
+  }
+
+  displays = [...others, ...found.map(f => f.d)].sort((a, b) => a.out - b.out);
+  selected = null;
+  renderLayout();
+  showStatus('layoutStatus', isNew
+    ? `Displays of ${outName(out)} detected. Set their size in inches, place them on the desk and save.`
+    : `Displays of ${outName(out)} up to date. Save if anything changed.`);
 }
 
 /* -------------------------------------------------------------- Rendering */
@@ -2370,6 +2586,7 @@ function renderChecks() {
   const { errors, warnings } = checkLayout();
   el('layoutWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="layout-error">${escapeHtml(w)}</p>`).join('');
   el('layoutSave').disabled = errors.length > 0;
+  el('layoutSave').title = errors[0] || '';
   el('layoutAdd').disabled = displays.length >= LAYOUT.maxDisplays;
 }
 
@@ -2465,11 +2682,230 @@ el('layoutAdd').addEventListener('click', () => {
   renderLayout();
 });
 
-el('layoutSave').addEventListener('click', () => writeLayout(displays));
-el('layoutDisable').addEventListener('click', () => writeLayout([]));
+el('layoutDetect').addEventListener('click', detectDisplays);
+el('layoutSave').addEventListener('click', () => writeBlock(BLOCK.layout, encodeLayout(displays), 'layoutStatus'));
+el('layoutReset').addEventListener('click', () => {
+  if (!device || !device.opened) return showStatus('layoutStatus', 'Connect to the device first.', true);
+  askFirst('Reset the layout?', [
+    'The layout is deleted from both boards, right away.',
+    'The cursor goes back to crossing only sideways, following “Screen Count” and “Screen Position”, which show up again below. Displays above or below others won\'t be reachable.',
+    'Key remaps and all other settings stay as they are.',
+    'Your drawing stays here until you close or reload this page. “Save layout” puts it back.',
+  ], 'Reset layout', () => writeBlock(BLOCK.layout, encodeLayout([]), 'layoutStatus'));
+});
 
 /* Changing the operating system below affects what can be saved */
 for (const key of [16, 46]) document.querySelector(`[data-key="${key}"]`).addEventListener('change', renderChecks);
+  /* ============================================================================
+ *  Key and mouse button remaps.
+ *  Has to match src/include/keymap.h
+ * ==========================================================================*/
+const KEYMAP = { magic: 0x50414D4B, header: 8, rule: 12, maxRules: 20, maxKeys: 3 };
+const captureMsg = 30, CAPTURE_MS = 10000;
+
+const MODIFIERS = ['Left Ctrl', 'Left Shift', 'Left Alt/Option', 'Left Cmd/Win', 'Right Ctrl', 'Right Shift', 'Right Alt/Option', 'Right Cmd/Win'];
+const BUTTONS = ['Left click', 'Right click', 'Middle click', 'Back button', 'Forward button', 'Button 6', 'Button 7', 'Button 8'];
+
+/* HID usage -> name. What they type depends on the keyboard layout, ask the browser for that. */
+const KEY_NAMES = {}, KEY_CODES = {};
+{
+  const name = (first, names) => names.forEach((n, i) => { KEY_NAMES[first + i] = n; });
+  const code = (first, codes) => codes.forEach((c, i) => { KEY_CODES[first + i] = c; });
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], digits = [...'1234567890'], f = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `F${a + i}`);
+  name(4, letters);
+  name(30, digits);
+  name(40, ['Enter', 'Esc', 'Backspace', 'Tab', 'Space', '-', '=', '[', ']', '\\', 'ISO #', ';', '\'', '`', ',', '.', '/', 'Caps Lock']);
+  name(58, f(1, 12));
+  name(70, ['Print Screen', 'Scroll Lock', 'Pause', 'Insert', 'Home', 'Page Up', 'Delete', 'End', 'Page Down', 'Right', 'Left', 'Down', 'Up', 'Num Lock']);
+  name(84, ['/', '*', '-', '+', 'Enter', ...digits, '.'].map(n => `Numpad ${n}`));
+  name(240, ['Scroll up', 'Scroll down', 'Scroll left', 'Scroll right']); /* Made up, see keymap.h */
+  name(100, ['ISO <', 'Menu', 'Power', 'Numpad =', ...f(13, 24)]);
+  code(4, letters.map(c => `Key${c}`));
+  code(45, ['Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', '', 'Semicolon', 'Quote', 'Backquote', 'Comma', 'Period', 'Slash']);
+  code(100, ['IntlBackslash']);
+}
+navigator.keyboard?.getLayoutMap?.().then(map => {
+  for (const key in KEY_CODES) if (map.has(KEY_CODES[key])) KEY_NAMES[key] = map.get(KEY_CODES[key]).toUpperCase();
+  renderRemaps();
+}).catch(() => {});
+
+/* DeskHopper's own hotkeys go first, a remap would never see these: [modifiers, key] */
+const HOTKEYS = [[0x01, 57], [0x10, 14], [0x10, 15], [0x21, 10], [0x21, 22], [0x21, 13], [0x21, 27], [0x22, 4], [0x22, 5]];
+
+let remaps = [];    /* {from, to, outputs}, both are {mods, buttons, keys: []} */
+let capture = null; /* {remap, side, seen, timer} */
+
+const emptyCombo = () => ({ mods: 0, buttons: 0, keys: [] });
+const isEmpty = c => !c.mods && !c.buttons && !c.keys.length;
+const sameCombo = (a, b) => comboKey(a) === comboKey(b);
+const comboKey = c => [c.mods, c.buttons, ...[...c.keys].sort()].join();
+
+function comboName(c) {
+  return [
+    ...MODIFIERS.filter((_, i) => c.mods >> i & 1),
+    ...c.keys.map(k => KEY_NAMES[k] || `Key ${k}`),
+    ...BUTTONS.filter((_, i) => c.buttons >> i & 1),
+  ].join(' + ');
+}
+
+/* --------------------------------------------------------- Device format */
+
+function encodeRemaps(list) {
+  const bytes = newBlock(KEYMAP.magic, list.length);
+  list.forEach((r, i) => {
+    const at = KEYMAP.header + i * KEYMAP.rule;
+    [r.from, r.to].forEach((c, side) => bytes.set([c.mods, c.buttons, ...c.keys], at + 5 * side));
+    bytes[at + 10] = r.outputs;
+  });
+  return bytes;
+}
+
+function decodeRemaps(bytes) {
+  if (!isValidBlock(bytes, KEYMAP.magic) || bytes[5] > KEYMAP.maxRules) return [];
+
+  return Array.from({ length: bytes[5] }, (_, i) => {
+    const at = KEYMAP.header + i * KEYMAP.rule;
+    const combo = p => ({ mods: bytes[p], buttons: bytes[p + 1], keys: [...bytes.subarray(p + 2, p + 5)].filter(Boolean) });
+    return { from: combo(at), to: combo(at + 5), outputs: bytes[at + 10] };
+  });
+}
+
+async function readRemaps() {
+  remaps = decodeRemaps(await readBlock(BLOCK.keymap));
+  showStatus('remapStatus', '');
+  renderRemaps();
+}
+
+/* --------------------------------------------------------------- Capture */
+
+/* The device tells us what is pressed and keeps it from the computer, so things like Cmd+Q can
+   be captured too, and it doesn't depend on the keyboard layout. */
+async function startCapture(remap, side) {
+  if (!device || !device.opened) return showStatus('remapStatus', 'Connect to the device first.', true);
+
+  stopCapture();
+  const end = Date.now() + CAPTURE_MS;
+  const tick = () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) return stopCapture();
+    el('captureSeconds').textContent = left;
+  };
+  capture = { remap, side, seen: emptyCombo(), timer: setInterval(tick, 200) };
+  tick();
+  showStatus('remapStatus', '');
+  renderRemaps();
+  await sendReport(captureMsg, [1]);
+}
+
+function stopCapture() {
+  if (!capture) return;
+  clearInterval(capture.timer);
+  capture = null;
+  sendReport(captureMsg, [0]);
+  renderRemaps();
+}
+
+/* Returns true if the report was about a capture */
+function handleCaptureReport(data) {
+  if (data[2] !== captureMsg) return false;
+  if (!capture) return true;
+
+  const [mods, buttons, ...rest] = data.slice(3, 11), keys = rest.filter(k => k > 3), { seen, remap, side } = capture;
+  if (mods || buttons || keys.length) {
+    seen.mods |= mods;
+    seen.buttons |= buttons;
+    seen.keys = [...new Set([...seen.keys, ...keys])];
+    return true;
+  }
+
+  /* Everything released */
+  const tooMany = seen.keys.length > KEYMAP.maxKeys;
+  if (!tooMany && !isEmpty(seen)) remap[side] = seen;
+  stopCapture();
+  if (tooMany) showStatus('remapStatus', `Up to ${KEYMAP.maxKeys} keys, besides Ctrl, Shift, Alt, Cmd and mouse buttons.`, true);
+  return true;
+}
+
+/* -------------------------------------------------------------- Rendering */
+
+function checkRemaps() {
+  const errors = [], warnings = [];
+
+  remaps.forEach((r, i) => {
+    const name = comboName(r.from);
+    if (isEmpty(r.from)) return errors.push(`Remap ${i + 1}: choose what to press.`);
+    if (sameCombo(r.from, r.to)) errors.push(`${name} becomes itself.`);
+    if (remaps.slice(0, i).some(o => sameCombo(o.from, r.from) && o.outputs & r.outputs)) errors.push(`${name} is there twice.`);
+
+    if (HOTKEYS.some(([mods, key]) => (r.from.mods & mods) === mods && r.from.keys.includes(key)))
+      warnings.push(`${name} is a DeskHopper hotkey, so it won't be remapped.`);
+    if (r.from.buttons === 1 && !r.from.mods && !r.from.keys.length && !(r.to.buttons & 1))
+      warnings.push('You won\'t be able to left click. To undo it, enter the configuration again: it always works there.');
+  });
+  return { errors, warnings };
+}
+
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+function renderRemaps() {
+  el('captureBanner').hidden = !capture;
+
+  const option = (group, names, value) => `<optgroup label="${group}">${names.map(([k, n]) => `<option value="${value}${k}">${escapeHtml(n)}</option>`).join('')}</optgroup>`;
+  const all = option('Modifiers', MODIFIERS.map((n, i) => [i, n]), 'm') + option('Mouse buttons', BUTTONS.map((n, i) => [i, n]), 'b')
+    + option('Mouse wheel', Object.entries(KEY_NAMES).filter(([k]) => k >= 240), 'k') + option('Keys', Object.entries(KEY_NAMES).filter(([k]) => k < 240), 'k');
+
+  const combo = (r, i, side) => {
+    const active = capture && capture.remap === r && capture.side === side;
+    return `<div class="remap-combo" data-side="${side}">
+      <div class="remap-name">${active ? 'Press it now…' : escapeHtml(comboName(r[side])) || (side === 'to' ? 'Nothing' : '—')}</div>
+      <button type="button" class="button button-outline" data-do="capture"${active ? ' disabled' : ''}>Press it</button>
+      <select data-do="add" aria-label="Add a key"><option value="">Add…</option>${all}</select>
+      ${isEmpty(r[side]) ? '' : '<button type="button" class="button button-clear" data-do="clear">Clear</button>'}</div>`;
+  };
+
+  el('remapList').innerHTML = remaps.map((r, i) => `<div class="remap" data-i="${i}">
+    ${combo(r, i, 'from')}<div class="remap-arrow">→</div>${combo(r, i, 'to')}
+    <div><select data-do="outputs" aria-label="Where">${[[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]]
+      .map(([v, n]) => `<option value="${v}"${v === r.outputs ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    <button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button></div></div>`).join('');
+
+  const { errors, warnings } = checkRemaps();
+  el('remapWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="layout-error">${escapeHtml(w)}</p>`).join('');
+  el('remapSave').disabled = errors.length > 0;
+  el('remapSave').title = errors[0] || '';
+  el('remapAdd').disabled = remaps.length >= KEYMAP.maxRules;
+}
+
+/* ------------------------------------------------------------ Interaction */
+
+function remapAt(target) {
+  return [remaps[target.closest('.remap')?.dataset.i], target.closest('.remap-combo')?.dataset.side];
+}
+
+el('remapList').addEventListener('click', event => {
+  const [remap, side] = remapAt(event.target), action = event.target.closest('[data-do]')?.dataset.do;
+  if (action === 'capture') return startCapture(remap, side);
+  if (action === 'clear') remap[side] = emptyCombo();
+  else if (action === 'remove') remaps = remaps.filter(r => r !== remap);
+  else return;
+  renderRemaps();
+});
+
+el('remapList').addEventListener('change', event => {
+  const [remap, side] = remapAt(event.target), value = event.target.value, n = Number(value.slice(1));
+  if (event.target.dataset.do === 'outputs') remap.outputs = Number(value);
+  else if (value[0] === 'm') remap[side].mods |= 1 << n;
+  else if (value[0] === 'b') remap[side].buttons |= 1 << n;
+  else if (value[0] === 'k' && !remap[side].keys.includes(n) && remap[side].keys.length < KEYMAP.maxKeys) remap[side].keys.push(n);
+  renderRemaps();
+});
+
+el('remapAdd').addEventListener('click', () => {
+  remaps.push({ from: emptyCombo(), to: emptyCombo(), outputs: 3 });
+  renderRemaps();
+});
+
+el('remapSave').addEventListener('click', () => writeBlock(BLOCK.keymap, encodeRemaps(remaps), 'remapStatus'));
   </script>
 </body>
 

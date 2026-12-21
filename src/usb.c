@@ -104,6 +104,7 @@ void tud_hid_set_report_cb(uint8_t instance,
         if (!validate_packet(packet))
             return;
 
+        global_state.config_page_seen = true;
         process_packet(packet, &global_state);
     }
 

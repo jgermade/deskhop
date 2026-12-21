@@ -17,4 +17,5 @@
 #define CORE1_HANG_TIMEOUT_US   WATCHDOG_TIMEOUT * 1000 // Convert to microseconds
 
 #define MAGIC_WORD_1 0xdeadf00f // When these are set, we'll boot to configuration mode
-#define MAGIC_WORD_2 0x00c0ffee
+#define MAGIC_WORD_2 0x00c0ffee // The hotkey was pressed here, so this board has the keyboard
+#define MAGIC_WORD_3 0x00decade // Same, but it was pressed on the other board

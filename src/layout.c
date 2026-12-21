@@ -30,19 +30,19 @@ static rect_t get_rect(const monitor_t *m, bool os) {
     return (rect_t){m->x, m->y, m->w, m->h};
 }
 
-enum layout_status_e layout_validate(const layout_t *layout) {
+enum block_status_e layout_validate(const layout_t *layout) {
     if (layout->magic != LAYOUT_MAGIC || layout->version != LAYOUT_VERSION)
-        return LAYOUT_BAD_HEADER;
+        return BLOCK_BAD_HEADER;
 
     if (layout->checksum != calc_crc32((const uint8_t *)layout, offsetof(layout_t, checksum)))
-        return LAYOUT_BAD_CHECKSUM;
+        return BLOCK_BAD_CHECKSUM;
 
     /* A valid layout without monitors is how it gets disabled */
     if (layout->count == 0)
-        return LAYOUT_EMPTY;
+        return BLOCK_EMPTY;
 
     if (layout->count > LAYOUT_MAX_MONITORS)
-        return LAYOUT_BAD_MONITOR;
+        return BLOCK_BAD_CONTENTS;
 
     int per_output[NUM_SCREENS] = {0};
 
@@ -50,7 +50,7 @@ enum layout_status_e layout_validate(const layout_t *layout) {
         const monitor_t *m = &layout->monitors[i];
 
         if (m->output >= NUM_SCREENS || !m->w || !m->h || !m->os_w || !m->os_h)
-            return LAYOUT_BAD_MONITOR;
+            return BLOCK_BAD_CONTENTS;
 
         per_output[m->output]++;
     }
@@ -58,9 +58,9 @@ enum layout_status_e layout_validate(const layout_t *layout) {
     /* Both outputs need a place for the cursor to be */
     for (int i = 0; i < NUM_SCREENS; i++)
         if (per_output[i] == 0 || per_output[i] > LAYOUT_MAX_PER_OUTPUT)
-            return LAYOUT_BAD_MONITOR;
+            return BLOCK_BAD_CONTENTS;
 
-    return LAYOUT_OK;
+    return BLOCK_OK;
 }
 
 /* Finds the part of the side of 'a' which touches 'b', along that side */

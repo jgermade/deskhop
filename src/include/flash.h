@@ -17,7 +17,8 @@
  *  Firmware Metadata
  *==============================================================================*/
 
-typedef struct {
+/* Written by misc/crc32.py, without any padding */
+typedef struct __attribute__((packed)) {
     uint32_t magic;
     uint16_t version;
     uint32_t checksum;
@@ -55,8 +56,9 @@ typedef struct {
 
 extern const uint32_t crc32_lookup_table[];
 
-/* Second page of the config sector */
+/* Next pages of the config sector */
 #define ADDR_LAYOUT ((const uint8_t *)ADDR_CONFIG + FLASH_PAGE_SIZE)
+#define ADDR_KEYMAP ((const uint8_t *)ADDR_CONFIG + 2 * FLASH_PAGE_SIZE)
 
 /*==============================================================================
  *  UF2 Firmware Format Structure

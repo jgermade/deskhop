@@ -89,13 +89,13 @@ bool tud_mouse_report(uint8_t mode, uint8_t buttons, int16_t x, int16_t y, int8_
 char const *string_desc_arr[] = {
     (const char[]){0x09, 0x04}, // 0: is supported language is English (0x0409)
     "Hrvoje Cavrak",            // 1: Manufacturer
-    "DeskHop Switch",           // 2: Product
+    "DeskHopper Switch",           // 2: Product
     "0",                        // 3: Serials, should use chip ID
-    "DeskHop Helper",           // 4: Mouse Helper Interface
-    "DeskHop Config",           // 5: Vendor Interface
-    "DeskHop Disk",             // 6: Disk Interface
+    "DeskHopper Helper",           // 4: Mouse Helper Interface
+    "DeskHopper Config",           // 5: Vendor Interface
+    "DeskHopper Disk",             // 6: Disk Interface
 #ifdef DH_DEBUG
-    "DeskHop Debug",            // 7: Debug Interface
+    "DeskHopper Debug",            // 7: Debug Interface
 #endif
 };
 

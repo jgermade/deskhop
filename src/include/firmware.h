@@ -20,6 +20,12 @@
  uint32_t calculate_firmware_crc32(void);
  void     reboot(void);
  void     write_flash_page(uint32_t, uint8_t *);
+ bool     is_copying_firmware(device_t *);
+
+/* Ask again for a byte that did not arrive, and start over if the other board went away */
+#define FW_COPY_RETRY_US   (50 * 1000)
+#define FW_COPY_TIMEOUT_US (2 * 1000 * 1000)
+#define FW_COPY_ATTEMPTS   3
 
  /*==============================================================================
   *  UART Packet Fetching

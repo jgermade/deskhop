@@ -12,6 +12,7 @@
 {% endmacro %}
 
 {% block form_render %}
+<div class="field {{ item.css }}">
   {% if item.get("elem") == "hex_info" %}
     {{ label(item, add=':') }}
     {{ input(item, class='content api') }} data-hex readonly />
@@ -22,6 +23,18 @@
 
   {% elif item.get("elem") == "label" %}
     {{ label(item, class='') }}
+
+  {% elif item.get("elem") == "heading" %}
+    <h4>{{ item.name }}</h4>
+
+  {% elif item.get("elem") == "speed" %}
+    <form>
+      {{ label(item, class='') }}
+      <output name="shown"></output>
+      <input class="range api" type="range" name="x" data-type="{{ item.type }}" data-key="{{ key }}" aria-label="{{ item.name }}"
+        min="{{ item['values'].min }}" max="{{ item['values'].max }}" oninput="this.form.shown.value=this.value" onchange="speedChangedHandler(this)" />
+      <input class="api" type="hidden" name="y" data-type="{{ item.type }}" data-key="{{ key + 1 }}" />
+    </form>
 
   {% elif item.get("elem") == "range" %}
   <div class="clearfix">
@@ -59,4 +72,6 @@
       {{ input(item) }}  />
 
   {% endif %}
+  {% if item.help %}<p class="field-help">{{ item.help }}</p>{% endif %}
+</div>
 {% endblock %}

@@ -44,7 +44,9 @@ if __name__ == "__main__":
         screen_A=output_A(),
         screen_B=output_B(),
         status=output_status(),
-        config=output_config(),
+        mouse=mouse_config(),
+        keyboard=keyboard_config(),
+        device=device_config(),
     )
 
     # Compress file and encode to base64
