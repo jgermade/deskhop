@@ -8,7 +8,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const packetType = {
   keyboardReportMsg: 1, mouseReportMsg: 2, outputSelectMsg: 3, firmwareUpgradeMsg: 4, switchLockMsg: 7,
   syncBordersMsg: 8, flashLedMsg: 9, wipeConfigMsg: 10, readConfigMsg: 16, writeConfigMsg: 17, saveConfigMsg: 18,
-  rebootMsg: 19, getValMsg: 20, setValMsg: 21, getValAllMsg: 22, proxyPacketMsg: 23, accessMsg: 32
+  rebootMsg: 19, getValMsg: 20, setValMsg: 21, getValAllMsg: 22, proxyPacketMsg: 23, accessMsg: 32,
+  profileMsg: 33
 };
 
 function calcChecksum(report) {
@@ -326,7 +327,7 @@ async function readHandler() {
   await sendReport(packetType.getValAllMsg);
 
   /* The last one to arrive. The layout starts from these values if there is none stored. */
-  await waitFor(() => 86 in deviceValues, 2000);
+  await waitFor(() => 88 in deviceValues || 86 in deviceValues && deviceValues[78] < 8400, 2000);
   showDevice();
   await readLayout();
   await readRemaps();
@@ -336,7 +337,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleAccessReport(data) || handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);

@@ -264,6 +264,7 @@ _Config_:
 
 _Usage_:
 
+- ```Left CTRL + Left Shift + 1, 2, 3 or 4``` - Use that layout profile, see below. Press it again with the cursor on the main display if it got lost
 - ```Right CTRL + Right ALT``` - Toggle slower mouse mode
 - ```Right CTRL + K``` - Lock/Unlock mouse desktop switching
 - ```Right CTRL + L``` - Lock both outputs at once (set output OS before, see shortcuts below)
@@ -291,6 +292,10 @@ Windows and Mac have issues with multiple screens and absolute positioning, so w
 Your main screens need to be in the middle, and secondary screen(s) on the edges. To configure the actual options, open the web configuration page for your device.
 
 ![Multiple screens per output](img/deskhop-scr.png)
+
+### Layout profiles
+
+A display can move from one computer to the other, with an HDMI switch or by changing its input. Draw each arrangement as a profile on the config page, up to four, and press ```Left CTRL + Left Shift + 1``` to ```4``` after moving the display. An empty profile starts as a copy of the one you were looking at, so usually you only have to change the computer of one display. The device can't notice the change on its own, as computers don't tell keyboards and mice which displays they have.
 
 ### Web configuration
 

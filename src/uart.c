@@ -88,6 +88,7 @@ const uart_handler_t uart_handler[] = {
     {.type = CAPTURE_MSG, .handler = handle_capture_msg},
     {.type = CONFIG_MODE_MSG, .handler = handle_config_mode_msg},
     {.type = ACCESS_MSG, .handler = handle_access_msg},
+    {.type = PROFILE_MSG, .handler = handle_profile_msg},
 
     /* Firmware */
     {.type = REQUEST_BYTE_MSG, .handler = handle_request_byte_msg},

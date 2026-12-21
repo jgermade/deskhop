@@ -32,7 +32,7 @@ navigator.keyboard?.getLayoutMap?.().then(map => {
 }).catch(() => {});
 
 /* DeskHopper's own hotkeys go first, a remap would never see these: [modifiers, key] */
-const HOTKEYS = [[0x01, 57], [0x10, 14], [0x10, 15], [0x21, 10], [0x21, 22], [0x21, 13], [0x21, 27], [0x22, 4], [0x22, 5]];
+const HOTKEYS = [[0x01, 57], [0x10, 14], [0x10, 15], [0x21, 10], [0x21, 22], [0x21, 13], [0x21, 27], [0x03, 30], [0x03, 31], [0x03, 32], [0x03, 33], [0x22, 4], [0x22, 5]];
 
 let remaps = [];    /* {from, to, outputs}, both are {mods, buttons, keys: []} */
 let capture = null; /* {remap, side, seen, timer} */

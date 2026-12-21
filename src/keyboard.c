@@ -94,6 +94,31 @@ hotkey_combo_t hotkeys[] = {
      .acknowledge    = true,
      .action_handler = &config_enable_hotkey_handler},
 
+    /* Use another layout profile. Exact, as MacOS has Cmd + Ctrl + Shift + 4 for screenshots. */
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_1},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_2},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_3},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
+    {.modifier       = KEYBOARD_MODIFIER_LEFTCTRL | KEYBOARD_MODIFIER_LEFTSHIFT,
+     .keys           = {HID_KEY_4},
+     .key_count      = 1,
+     .exact          = true,
+     .action_handler = &profile_hotkey_handler},
+
     /* Hold down left shift + right shift + F12 + A ==> firmware upgrade mode for board A (kbd) */
     {.modifier       = KEYBOARD_MODIFIER_RIGHTSHIFT | KEYBOARD_MODIFIER_LEFTSHIFT,
      .keys           = {HID_KEY_A},
@@ -127,6 +152,9 @@ bool key_in_report(uint8_t key, const hid_keyboard_report_t *report) {
 bool check_specific_hotkey(hotkey_combo_t keypress, const hid_keyboard_report_t *report) {
     /* We expect all modifiers specified to be detected in the report */
     if (keypress.modifier != (report->modifier & keypress.modifier))
+        return false;
+
+    if (keypress.exact && keypress.modifier != report->modifier)
         return false;
 
     for (int n = 0; n < keypress.key_count; n++) {

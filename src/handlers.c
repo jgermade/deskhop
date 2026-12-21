@@ -112,7 +112,7 @@ void wipe_config_hotkey_handler(device_t *state, hid_keyboard_report_t *report) 
 
     wipe_config();
     load_config(state);
-    state->layout_active = false;
+    forget_layouts(state);
     state->keymap_active = false;
     send_value(ENABLE, WIPE_CONFIG_MSG);
 }
@@ -273,7 +273,7 @@ void handle_wipe_config_msg(uart_packet_t *packet, device_t *state) {
 
     wipe_config();
     load_config(state);
-    state->layout_active = false;
+    forget_layouts(state);
     state->keymap_active = false;
 }
 
@@ -353,10 +353,10 @@ void handle_api_read_all_msg(uart_packet_t *packet, device_t *state) {
     }
 }
 
-/* The block in use, or NULL if there is none */
-static const uint8_t *get_block(device_t *state, uint8_t block) {
-    if (block == BLOCK_LAYOUT && state->layout_active)
-        return (const uint8_t *)&state->layout;
+/* What we have in a block, or NULL if there is nothing */
+static const uint8_t *get_block(device_t *state, uint8_t block, uint8_t profile) {
+    if (block == BLOCK_LAYOUT && profile < LAYOUT_PROFILES && state->profiles_stored >> profile & 1)
+        return (const uint8_t *)&state->profiles[profile];
 
     if (block == BLOCK_KEYMAP && state->keymap_active)
         return (const uint8_t *)&state->keymap;
@@ -365,9 +365,9 @@ static const uint8_t *get_block(device_t *state, uint8_t block) {
 }
 
 /* Tell the config page how it went. It may be connected to any of the boards. */
-static void send_block_status(device_t *state, uint8_t block, uint8_t status) {
-    uart_packet_t packet  = {.type = BLOCK_STATUS_MSG, .data = {block, status, BOARD_ROLE}};
-    const uint8_t *in_use = get_block(state, block);
+static void send_block_status(device_t *state, uint8_t block, uint8_t profile, uint8_t status) {
+    uart_packet_t packet  = {.type = BLOCK_STATUS_MSG, .data = {block | profile << 4, status, BOARD_ROLE}};
+    const uint8_t *in_use = get_block(state, block, profile);
 
     /* All blocks have their checksum at the end */
     if (in_use)
@@ -400,13 +400,14 @@ void handle_get_block_msg(uart_packet_t *packet, device_t *state) {
     const uint8_t block   = BLOCK_ID(packet->data[0]);
     const uint32_t chunk  = packet->data[0] & BLOCK_CHUNK_MASK;
     const uint32_t offset = chunk * BLOCK_CHUNK_SIZE;
-    const uint8_t *in_use = get_block(state, block);
+    const uint8_t profile = packet->data[1];
+    const uint8_t *in_use = get_block(state, block, profile);
 
     if (block >= BLOCK_COUNT)
         return;
 
     if (chunk == BLOCK_CHUNK_STATUS) {
-        send_block_status(state, block, in_use ? BLOCK_OK : BLOCK_EMPTY);
+        send_block_status(state, block, profile, in_use ? BLOCK_OK : BLOCK_EMPTY);
         return;
     }
 
@@ -422,13 +423,14 @@ void handle_get_block_msg(uart_packet_t *packet, device_t *state) {
 }
 
 void handle_save_block_msg(uart_packet_t *packet, device_t *state) {
-    const uint8_t block = packet->data[0];
+    const uint8_t block   = packet->data[0];
+    const uint8_t profile = packet->data[1];
     enum block_status_e status;
 
     if (state->fw.upgrade_in_progress)
         status = BLOCK_BUSY;
     else if (block == BLOCK_LAYOUT)
-        status = apply_layout(state, (const layout_t *)state->block_staging);
+        status = apply_layout(state, profile, (const layout_t *)state->block_staging);
     else if (block == BLOCK_KEYMAP)
         status = apply_keymap(state, (const keymap_t *)state->block_staging);
     else
@@ -437,7 +439,7 @@ void handle_save_block_msg(uart_packet_t *packet, device_t *state) {
     if (status == BLOCK_OK || status == BLOCK_EMPTY)
         save_config(state);
 
-    send_block_status(state, block, status);
+    send_block_status(state, block, profile, status);
     reset_config_timer(state);
 }
 

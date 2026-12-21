@@ -360,3 +360,16 @@ Compilada, sin instalar.
 - Las respuestas a una página cerrada se descartan a los 200 ms; si no, bloquearían las teclas multimedia, que van en la misma cola.
 - El clic izquierdo solo está protegido de los remapeos en modo configuración, que queda como salida de emergencia.
 - La página lleva la versión del firmware (`PAGE_VERSION`) y avisa si la placa tiene otra. `release.py check` comprueba que coincidan.
+
+La 0.82.0 está instalada desde el 21-12-2026 a las 15:55. El usuario confirma que funciona en los dos Macs.
+
+### 0.83.0: perfiles de disposición
+
+Compilada, sin instalar.
+
+- Cuatro disposiciones (`src/profiles.c`). La que había pasa a ser el perfil 1; los otros van en las páginas 3 a 5 del sector de configuración. `config.profile` ocupa un byte que estaba reservado, así que se conservan los ajustes.
+- **Left Ctrl + Left Shift + 1 a 4** (elegido por el usuario), sin ningún otro modificador (macOS usa ⌘ + control + shift + 4). Un perfil vacío no hace nada; si cambia, parpadea el LED. Las dos placas lo recuerdan al reiniciar.
+- Al cambiar, se supone que el cursor sigue en el mismo monitor (mismo nombre y ordenador); si ya no está, en el principal. Repetir el atajo supone que está en el principal: sirve para recuperarlo si se pierde la cuenta.
+- Borrar el perfil en uso pasa al primero que quede.
+- Página: un perfil vacío empieza como copia del que se estaba viendo; los dibujos sin guardar se conservan al cambiar de perfil.
+- **Ducky One 2 SF** (USB `0416:0123`): según las fichas 1668 y 2353 de OpenRGB, solo expone interfaces de teclado, ratón y multimedia, y el fabricante no tiene programa. Los proyectos que controlan el color por tecla son para el One 2 RGB (`04d9:0348`), con otro controlador. La placa sí puede encender y apagar las luces de bloqueo.

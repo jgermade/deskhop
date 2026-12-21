@@ -71,7 +71,7 @@ Rama `disposicion-configurable`. Recorre las fases 2, 3 y 4 con lo mínimo. Dise
 - [x] Detectar bordes en X **y en Y**; cruzar solo donde dos monitores comparten borde.
 - [ ] Calcular el punto de llegada: posición física → monitor destino → unidades del SO → absoluto 0–32767.
 - [ ] Estrategia por SO según la fase 1 (absoluto directo en Linux; arreglo de macOS/Windows extendido a cruces verticales).
-- [ ] Atajos de perfil (Left Ctrl + Right Shift + 1..4) y confirmación con el LED.
+- [x] Atajos de perfil (Left Ctrl + Left Shift + 1..4) y confirmación con el LED.
 - [ ] Sustituir la calibración de bordes (`Right Shift + F12 + Y`) por la geometría, o mantenerla como ajuste fino.
 - [ ] Respetar `switch_lock`, modo juego, `jump_threshold` y botones pulsados al cruzar.
 
@@ -122,7 +122,14 @@ Diseño en `RECORD.md`.
 
 - [x] La conexión WebHID existe también en modo normal, y la página pide mantener los dos Shift un segundo.
 - [x] Aviso si la versión de la placa y la de la página no coinciden.
-- [ ] Probar en hardware: que macOS acepte la conexión nueva en los dos Macs.
+- [x] Probar en hardware: que macOS acepte la conexión nueva en los dos Macs.
+
+## Perfiles de disposición (21-12-2026)
+
+- [x] Hasta 4 disposiciones guardadas en las dos placas, con atajo y selector en la página.
+- [ ] Probar en hardware con el switch HDMI: dónde deja macOS el cursor al ganar o perder el DELL.
+- [ ] Cambio automático sin depender de la página (lo descarta el usuario): un programa pequeño en el Mac keyboard, un cable desde el switch, o que la placa mande sobre el switch por infrarrojos. Falta saber si el Mac deja de ver el DELL al cambiar.
+- [ ] Color del teclado (Ducky One 2 SF) según el ordenador o el perfil: sin protocolo conocido, ver `RECORD.md`.
 
 ## Fase 5 · Documentación
 

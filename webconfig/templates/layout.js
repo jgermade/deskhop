@@ -159,26 +159,93 @@ function decodeLayout(bytes) {
 
 /* --------------------------------------------------------------- Transfer */
 
-/* The layout replaces some of the settings below */
-function showLayoutInUse(isInUse) {
-  document.body.classList.toggle('has-layout', isInUse);
-}
+/* Profiles: several layouts, for displays that move to the other computer. 'displays' is the one on
+   the desk, and the rest wait here with their changes. */
+const PROFILES = 4;
+let drafts = [], profile = 0, profileInUse = 0, profilesStored = 0;
+
+const isStored = p => !!(profilesStored >> p & 1);
+const profileKeys = p => `Left Ctrl + Left Shift + ${p + 1}`;
 
 async function readLayout() {
-  const stored = decodeLayout(await readBlock(BLOCK.layout));
+  /* Before 0.83.0 there was only one, and we don't know if it's there until we read it */
+  const isOld = !(88 in deviceValues);
+  profilesStored = isOld ? 1 : deviceValues[88];
+  profileInUse = deviceValues[87] || 0;
 
-  showLayoutInUse(!!(stored && stored.length));
-
-  if (stored && stored.length) {
-    displays = stored;
-    showStatus('layoutStatus', 'In use, read from the device.');
-  } else {
-    displays = layoutFromOutputs();
-    showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings below.');
+  drafts = [];
+  for (let p = 0; p < PROFILES; p++) {
+    const stored = isStored(p) && decodeLayout(await readBlock(BLOCK.layout, p));
+    if (stored && stored.length) drafts[p] = stored;
+    else profilesStored &= ~(1 << p);
   }
+  el('profiles').hidden = isOld;
+  profile = -1;
+  openProfile(profileInUse);
+}
+
+/* An empty one starts as a copy of the one on the desk: usually just one display changes */
+function openProfile(p) {
+  const from = profile;
+  if (from >= 0) drafts[from] = displays;
+
+  profile = p;
   selected = null;
+  displays = drafts[p] || (from >= 0 && profilesStored ? displays.map(d => ({ ...d, fixed: d.fixed && [...d.fixed] })) : layoutFromOutputs());
+
+  if (isStored(p)) showStatus('layoutStatus', p === profileInUse ? 'In use.' : `Not in use now: press ${profileKeys(p)}.`);
+  else if (profilesStored) showStatus('layoutStatus', 'Not saved yet.');
+  else showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings below.');
+
+  if (from >= 0 && !drafts[p] && profilesStored)
+    showStatus('layoutStatus', `New: this is a copy of profile ${from + 1}. Change what is different and save.`);
   renderLayout();
 }
+
+async function saveLayout(list) {
+  const p = profile, isEmpty = !list.length;
+  if (!await writeBlock(BLOCK.layout, encodeLayout(list), 'layoutStatus', p)) return;
+
+  /* The boards do the same, see src/profiles.c */
+  profilesStored = isEmpty ? profilesStored & ~(1 << p) : profilesStored | 1 << p;
+  if (!isStored(profileInUse) && profilesStored) profileInUse = Math.log2(profilesStored & -profilesStored);
+
+  if (profilesStored && isEmpty) showStatus('layoutStatus', `Deleted from both boards. Profile ${profileInUse + 1} is in use.`);
+  if (!isEmpty && p !== profileInUse) showStatus('layoutStatus', `Saved on both boards. Press ${profileKeys(p)} to use it.`);
+  renderLayout();
+}
+
+/* The one in use changed, with the hotkey or from here. Returns true if the report was about that. */
+function handleProfileReport(data) {
+  if (data[2] !== packetType.profileMsg) return false;
+
+  [, , , profileInUse, profilesStored] = data;
+  showStatus('layoutStatus', profile === profileInUse ? 'In use.' : `Profile ${profileInUse + 1} is in use now.`);
+  renderProfiles();
+  return true;
+}
+
+function renderProfiles() {
+  /* The layout replaces some of the settings below */
+  document.body.classList.toggle('has-layout', profilesStored > 0);
+
+  for (const button of el('profiles').querySelectorAll('[data-profile]')) {
+    const p = Number(button.dataset.profile);
+    button.setAttribute('aria-pressed', p === profile);
+    button.classList.toggle('is-stored', isStored(p));
+    button.querySelector('small').textContent = isStored(p) ? p === profileInUse ? 'in use' : '' : 'empty';
+    button.title = profileKeys(p);
+  }
+  el('profileUse').hidden = profile === profileInUse || !isStored(profile);
+  el('layoutReset').textContent = profilesStored & ~(1 << profile) ? 'Delete profile…' : 'Reset layout…';
+  el('layoutReset').disabled = profilesStored > 0 && !isStored(profile);
+}
+
+el('profiles').addEventListener('click', event => {
+  const button = event.target.closest('[data-profile]');
+  if (button) openProfile(Number(button.dataset.profile));
+});
+el('profileUse').addEventListener('click', () => sendReport(packetType.profileMsg, [profile], true));
 
 /* One display per screen, in a row, the way Screen Count and Screen Position describe it */
 function layoutFromOutputs() {
@@ -319,6 +386,7 @@ function renderChecks() {
 }
 
 function renderLayout() {
+  renderProfiles();
   renderDesk();
   renderPanel();
   renderPreview();
@@ -411,15 +479,21 @@ el('layoutAdd').addEventListener('click', () => {
 });
 
 el('layoutDetect').addEventListener('click', detectDisplays);
-el('layoutSave').addEventListener('click', () => writeBlock(BLOCK.layout, encodeLayout(displays), 'layoutStatus'));
+el('layoutSave').addEventListener('click', () => saveLayout(displays));
 el('layoutReset').addEventListener('click', () => {
   if (!device || !device.opened) return showStatus('layoutStatus', 'Connect to the device first.', true);
+  if (profilesStored & ~(1 << profile)) return askFirst(`Delete profile ${profile + 1}?`, [
+    'It is deleted from both boards, right away.',
+    ...(profile === profileInUse ? ['It is in use now, so the first of the others will be used instead.'] : []),
+    'Your drawing stays here until you close or reload this page. “Save layout” puts it back.',
+  ], 'Delete profile', () => saveLayout([]));
+
   askFirst('Reset the layout?', [
     'The layout is deleted from both boards, right away.',
     'The cursor goes back to crossing only sideways, following “Screen Count” and “Screen Position”, which show up again below. Displays above or below others won\'t be reachable.',
     'Key remaps and all other settings stay as they are.',
     'Your drawing stays here until you close or reload this page. “Save layout” puts it back.',
-  ], 'Reset layout', () => writeBlock(BLOCK.layout, encodeLayout([]), 'layoutStatus'));
+  ], 'Reset layout', () => saveLayout([]));
 });
 
 /* Changing the operating system below affects what can be saved */

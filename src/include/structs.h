@@ -31,6 +31,7 @@ typedef struct {
     action_handler_t action_handler;  // What to execute when the key combination is detected
     bool pass_to_os;                  // True if we are to pass the key to the OS too
     bool acknowledge;                 // True if we are to notify the user about registering keypress
+    bool exact;                       // True if no other modifiers can be pressed
 } hotkey_combo_t;
 
 typedef struct TU_ATTR_PACKED {
@@ -89,7 +90,8 @@ typedef struct {
     /* If not set to zero (previously reserved), gaming mode should be active by default */
     uint8_t gaming_mode_default;
     uint8_t led_mode;
-    uint8_t _reserved[2];
+    uint8_t profile; /* Layout profile in use */
+    uint8_t _reserved;
 
     // Keep checksum at the end of the struct
     uint32_t checksum;
@@ -152,7 +154,9 @@ typedef struct {
     config_t config;       // Device configuration, loaded from flash or defaults used
 
     uint8_t block_staging[CONFIG_BLOCK_SIZE];    // Block being received, not validated yet
-    layout_t layout;                      // Display layout, used if layout_active is set
+    layout_t profiles[LAYOUT_PROFILES];   // All of them, see profiles.c
+    uint8_t profiles_stored;              // Bitmask, which ones have something
+    layout_t layout;                      // Copy of the one in use, if layout_active is set
     uint8_t current_monitor[NUM_SCREENS]; // Monitor the cursor is on, for each output
     volatile bool layout_active;          // True if we have a valid layout
 

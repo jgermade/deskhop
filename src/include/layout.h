@@ -33,6 +33,7 @@
 #define LAYOUT_MAX_MONITORS 8
 #define LAYOUT_MAX_PER_OUTPUT 4
 #define LAYOUT_NAME_LEN     12
+#define LAYOUT_PROFILES     4
 
 #define MONITOR_FLAG_MAIN   (1 << 0)
 #define MONITOR_FLAG_FIXED  (1 << 1) /* Only for the config page: os_x/os_y were set by hand */
@@ -72,5 +73,6 @@ typedef struct {
 enum block_status_e layout_validate(const layout_t *);
 bool layout_find_target(const layout_t *, int from, enum layout_side_e, int16_t pos, layout_target_t *);
 int  layout_main_monitor(const layout_t *, int output);
+int  layout_same_monitor(const layout_t *, int monitor, const layout_t *other);
 bool layout_next_hop(const layout_t *, int from, int to, enum layout_side_e *, layout_target_t *);
 bool layout_has_local_neighbor(const layout_t *, int monitor, enum layout_side_e);

@@ -6,6 +6,14 @@
     <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
   </div>
 
+  <div class="toolbar" id="profiles" hidden>
+    {% for i in range(4) %}
+    <button type="button" class="button" data-profile="{{ i }}">Profile {{ i + 1 }} <small></small></button>
+    {% endfor %}
+    <button type="button" class="button button-clear" id="profileUse">Use this one now</button>
+    <p class="hint wide">For displays that move to the other computer, for example with an HDMI switch. Press Left Ctrl + Left Shift + 1 to 4 to change.</p>
+  </div>
+
   <svg id="desk" tabindex="0"></svg>
 
   <div id="layoutWarnings"></div>

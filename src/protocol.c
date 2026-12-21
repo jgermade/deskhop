@@ -71,6 +71,9 @@ const field_map_t api_field_map[] = {
 
     { 85, true,  UINT8,  1, offsetof(device_t, has_keyboard) },
     { 86, true,  UINT8,  1, offsetof(device_t, board_role) },
+
+    { 87, true,  UINT8,  1, offsetof(device_t, config.profile) },
+    { 88, true,  UINT8,  1, offsetof(device_t, profiles_stored) },
 };
 
 const field_map_t* get_field_map_entry(uint32_t index) {

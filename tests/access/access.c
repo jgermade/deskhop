@@ -69,7 +69,7 @@ int main(void) {
     check(!S.access.open, "menos de un segundo no basta");
     run(200);
     check(S.access.open && opened == 1 && S.has_keyboard, "un segundo abre, y el teclado es de esta placa");
-    check(allowed() == 12, "abierto pasan solo los 12 de la lista");
+    check(allowed() == 13, "abierto pasan solo los 13 de la lista");
     check(!send(PROXY_PACKET_MSG, ACCESS_MSG) && !send(PROXY_PACKET_MSG, KEYBOARD_REPORT_MSG) && !send(PROXY_PACKET_MSG, FIRMWARE_UPGRADE_MSG),
           "ni permisos, ni teclas, ni firmware hacia la otra placa");
 

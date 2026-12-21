@@ -215,7 +215,7 @@ void initial_setup(device_t *state) {
 
     /* Search the persistent storage sector in flash for valid config or use defaults */
     load_config(state);
-    load_layout(state);
+    load_layouts(state);
     load_keymap(state);
 
     /* Init and enable the on-board LED GPIO as output */

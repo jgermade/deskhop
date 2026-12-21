@@ -84,7 +84,7 @@ try {
          `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
          'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
      'cabecera conectada: ' + await ev(`document.title`));
-  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.82.0',
+  ck(await ev(`document.querySelector('[data-fw-ver]').value`) === 'v0.83.0',
      'version: ' + await ev(`document.querySelector('[data-fw-ver]').value`));
   await shot('1-inicio');
   const vis = async () => await ev(
@@ -100,7 +100,7 @@ try {
       await ev(`[0,1].flatMap(o=>[...osArrangement(o)].map(([d,p])=>d.name+' '+[p.x,p.y,p.w,p.h].join(','))).join(' | ')`));
   ck(!(await ev(`checkLayout().errors.length`)), 'sin errores: ' + JSON.stringify(await ev(`checkLayout()`)));
   await shot('2-escritorio');
-  await ev(`writeBlock(0,encodeLayout(displays),'layoutStatus')`);
+  await ev(`saveLayout(displays)`);
   ck((await ev(`el('layoutStatus').textContent`)).startsWith('Saved on both'), await ev(`el('layoutStatus').textContent`));
   ck(await vis() === '12,16,18,19', 'con disposicion desaparecen las cuatro: ' + await vis());
   await ev(
@@ -129,7 +129,7 @@ try {
   ck(await ev(`__bad`) === 0, 'mensajes bien formados: ' + await ev(`__sent`));
   fs.writeFileSync(path.join(OUT, 'layout.bin'), Buffer.from(await ev(`Array.from(__boards[1].cur[0])`)));
   const before = await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`);
-  await ev(`displays=[];readLayout()`);
+  await ev(`displays=[];deviceValues[88]=1;readLayout()`);
   ck(await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`) === before, 'leer devuelve lo guardado');
   // arrastrar con el raton de verdad
   const at = async n =>
@@ -152,14 +152,14 @@ try {
   ck(await ev(`el('layoutSave').disabled`), 'Windows con dos monitores no se puede guardar');
   await ev(`document.querySelector('[data-key="46"]').value=2;renderChecks()`);
   await ev(`displays[0].name='Ñandú <b>&amp;';renderLayout()`);
-  await ev(`writeBlock(0,encodeLayout(displays),'layoutStatus').then(readLayout)`);
+  await ev(`saveLayout(displays).then(readLayout)`);
   console.log('   nombre recortado:', await ev(`displays[0].name`));
   ck(!(await ev(`document.querySelector('#desk b')`)), 'nombre escapado');
-  await ev(`__deaf=true;writeBlock(0,encodeLayout(displays),'layoutStatus')`);
+  await ev(`__deaf=true;saveLayout(displays)`);
   ck((await ev(`el('layoutStatus').textContent`)).includes('Output mouse\'s board did not answer'),
      'avisa si la otra placa no responde');
   await ev(`__deaf=false`);
-  await ev(`writeBlock(0,encodeLayout([]),'layoutStatus')`);
+  await ev(`saveLayout([])`);
   ck(await ev(`__boards[0].cur[0]===null&&__boards[1].cur[0]===null`), await ev(`el('layoutStatus').textContent`));
   ck(await vis() === '11,17,14,15,12,16,18,19,20,21,22', 'al quitar la disposicion vuelven: ' + await vis());
   ck(await ev(`!document.querySelector('details').open`), 'la comprobacion de MacOS sale plegada');
@@ -169,8 +169,47 @@ try {
   ck(await ev(`!!selected.fixed&&!document.querySelector('[data-field=osX]').readOnly`), 'se puede fijar la posicion de MacOS');
   await shot('3-abierto');
 
+  // perfiles
+  {
+    const prof = () => ev(`[...document.querySelectorAll('[data-profile]')].map(b=>(b.getAttribute('aria-pressed')==='true'?'*':'')+b.innerText.replace(/\\s+/g,' ').trim()).join('|')`);
+    const go = p => ev(`document.querySelector('[data-profile="${p - 1}"]').click()`), st = () => ev(`el('layoutStatus').textContent`);
+    const names = () => ev(`displays.map(d=>d.name+d.out).join()`);
+    await ev(`selected=null;displays.forEach(d=>d.fixed=null);displays[0].name='Uno';saveLayout(displays)`);
+    ck(await prof() === '*Profile 1 in use|Profile 2 empty|Profile 3 empty|Profile 4 empty', 'perfiles: ' + await prof());
+    const one = await names();
+    await go(2);
+    ck(await names() === one && (await st()).startsWith('New: this is a copy of profile 1'), 'uno vacio empieza como copia: ' + await st());
+    ck(await ev(`el('layoutReset').disabled&&el('profileUse').hidden`), 'nada que borrar ni que usar todavia');
+    await ev(`displays[0].name='Dos';renderLayout()`);
+    await go(1);
+    ck(await names() === one, 'cambiar el 2 no toca el 1');
+    await go(2);
+    ck((await names()).startsWith('Dos'), 'y el dibujo sin guardar espera');
+    await ev(`el('layoutSave').click()`);
+    await sleep(900);
+    ck((await st()).includes('Left Ctrl + Left Shift + 2') && await ev(`!!__boards[0].cur[2]&&!!__boards[1].cur[2]&&__vals[87]===0`),
+       'guardado en las dos sin usarlo: ' + await st());
+    await shot('13-perfiles');
+    await ev(`el('profileUse').click()`);
+    await sleep(60);
+    ck(await prof() === 'Profile 1|*Profile 2 in use|Profile 3 empty|Profile 4 empty' && await st() === 'In use.', 'usarlo desde la pagina: ' + await prof());
+    await ev(`__use(0)`);
+    await sleep(60);
+    ck((await prof()).startsWith('Profile 1 in use|*Profile 2') && await st() === 'Profile 1 is in use now.', 'el atajo se ve en la pagina');
+    await ev(`readHandler()`);
+    ck(await names() === one, 'al leer abre el que se usa');
+    await go(2);
+    ck((await names()).startsWith('Dos'), 'y el 2 vuelve de la placa');
+    await ev(`el('layoutReset').click()`);
+    ck(await ev(`el('confirmTitle').textContent`) === 'Delete profile 2?', 'borrar un perfil lo pregunta');
+    await ev(`document.querySelector('#confirmDialog [value=yes]').click()`);
+    await sleep(900);
+    ck(await ev(`!__boards[0].cur[2]&&!!__boards[0].cur[0]&&document.body.classList.contains('has-layout')`), 'borra solo ese: ' + await st());
+    await go(1);
+  }
+
   // restablecer
-  await ev(`writeBlock(0,encodeLayout(displays),'layoutStatus')`);
+  await ev(`saveLayout(displays)`);
   const dib = await ev(`JSON.stringify(displays)`),
         sale = v => ev(`document.querySelector('#confirmDialog [value=${v}]').click()`);
   await ev(`el('layoutReset').click()`);
@@ -424,7 +463,7 @@ try {
   ck(!(await open()) && await ev(`displays[0].name+'|'+__set[0][12]+'|'+__refused`) === 'Sin guardar|30|0',
      'y no se pierde lo que habia sin guardar');
   await ev(`__vals[78]=8202;readHandler()`);
-  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.82.0'), 'avisa si la version es otra');
+  ck((await shown()).startsWith('This board has v0.81.2 and this page is for v0.83.0'), 'avisa si la version es otra');
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('12-version', r);

@@ -43,6 +43,7 @@ enum packet_type_e {
     CAPTURE_MSG          = 30,
     CONFIG_MODE_MSG      = 31,
     ACCESS_MSG           = 32, // Config page: 1 = asks for permission, 0 = leaves. We answer the same way
+    PROFILE_MSG          = 33, // Use that layout profile. The config page gets it back, and a bitmask of all
 };
 
 typedef enum {
@@ -61,8 +62,9 @@ typedef enum {
  *  Blocks: settings too big for GET_VAL/SET_VAL, transferred in small chunks
  *
  *  SET / GET: data[0] = block (2 bits) | chunk (6 bits), data[1..6] = contents
- *  SAVE:      data[0] = block. Validates what was received, then stores it.
- *  STATUS:    data[0] = block, [1] = status, [2] = board, [3..6] = checksum in use
+ *             GET: data[1] = profile (only layouts have several)
+ *  SAVE:      data[0] = block, [1] = profile. Validates what was received, then stores it.
+ *  STATUS:    data[0] = block | profile << 4, [1] = status, [2] = board, [3..6] = checksum in use
  *             Sent after SAVE, or after GET with chunk = BLOCK_CHUNK_STATUS.
  *
  *  CAPTURE:   data[0] = 1 to start, 0 to stop. The answers have an input_state_t each time

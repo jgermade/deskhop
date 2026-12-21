@@ -34,14 +34,16 @@
     75: 1,
     76: 0,
     77: 0,
-    78: 8300,
+    78: 8400,
     79: 0x72a1,
     80: 1,
     81: 0,
     83: 0,
     84: 0,
     85: 1,
-    86: 0
+    86: 0,
+    87: 0,
+    88: 0
   };
   const crc = b => {
     let c = ~0;
@@ -51,7 +53,7 @@
     }
     return ~c >>> 0;
   };
-  const boards = [0, 1].map(() => ({st: new Uint8Array(252), cur: [null, null]}));
+  const boards = [0, 1].map(() => ({st: new Uint8Array(252), cur: [null, null, null, null, null]}));
   window.__boards = boards;
   window.__sent = 0;
   window.__deaf = false;
@@ -78,6 +80,14 @@
     window.__open = false;
     emit(32, [0]);
   };
+  /* cur: 0 is profile 1, 1 the remaps, and 2 to 4 the other profiles */
+  const slot = (x, p) => x === 0 && p ? p + 1 : x;
+  const stored = () => [0, 1, 2, 3].reduce((m, p) => m | (boards[window.__me].cur[slot(0, p)] ? 1 << p : 0), 0);
+  window.__use = p => {
+    if (!(stored() >> p & 1)) return;
+    vals[87] = p;
+    emit(33, [p, stored()]);
+  };
   function handle(n, type, d) {
     const b = boards[n];
     if (type === 32) {
@@ -87,7 +97,9 @@
       return;
     }
     if (dev.productId !== 0x107c && !window.__open) return void window.__refused++;
+    if (type === 33 && n === window.__me) window.__use(d[0]);
     if (type === 22) {
+      vals[88] = stored();
       vals[86] = window.__me;
       vals[85] = window.__me ? 0 : 1;
     }
@@ -97,16 +109,17 @@
       for (const k in vals) emit(20, [Number(k), ...u32(vals[k])]);
     if (type === 21) (window.__set ||= [{}, {}])[n][d[0]] = d[1] | d[2] << 8 | d[3] << 16 | d[4] << 24;
     if (type === 26) b.st.set(d.slice(1, 7), (d[0] & 63) * 6);
-    const bl = d[0] >> 6, ch = d[0] & 63,
-          stat = (x, s) => emit(29, [x, s, n, ...(b.cur[x] ? b.cur[x].slice(248) : [0, 0, 0, 0])]);
-    if (type === 27 && ch === 63) stat(bl, b.cur[bl] ? 0 : 1);
-    if (type === 27 && ch < 42) emit(27, [d[0], ...(b.cur[bl] ? b.cur[bl].subarray(ch * 6, ch * 6 + 6) : new Uint8Array(6))]);
+    const ch = d[0] & 63, at = slot(d[0] >> 6, d[1]),
+          stat = (x, p, s) => emit(29, [x | p << 4, s, n, ...(b.cur[slot(x, p)] ? b.cur[slot(x, p)].slice(248) : [0, 0, 0, 0])]);
+    if (type === 27 && ch === 63) stat(d[0] >> 6, d[1], b.cur[at] ? 0 : 1);
+    if (type === 27 && ch < 42) emit(27, [d[0], ...(b.cur[at] ? b.cur[at].subarray(ch * 6, ch * 6 + 6) : new Uint8Array(6))]);
     if (type === 28) {
       const x = d[0], v = new DataView(b.st.buffer), c = v.getUint32(248, true);
       let s = v.getUint32(0, true) !== [0x54554F4C, 0x50414D4B][x] ? 2 : c !== crc(b.st.subarray(0, 248)) ? 3 : b.st[5] ? 0 : 1;
-      if (s === 0) b.cur[x] = b.st.slice();
-      if (s === 1) b.cur[x] = null;
-      stat(x, s);
+      if (s === 0) b.cur[slot(x, d[1])] = b.st.slice();
+      if (s === 1) b.cur[slot(x, d[1])] = null;
+      if (x === 0 && n === window.__me && stored() && !(stored() >> vals[87] & 1)) vals[87] = Math.log2(stored() & -stored());
+      stat(x, d[1], s);
     }
     if (type === 30) window.__cap = d[0];
   }

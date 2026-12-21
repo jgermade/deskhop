@@ -120,34 +120,15 @@ void save_config(device_t *state) {
     write_flash_page((uint32_t)ADDR_CONFIG - XIP_BASE, state->page_buffer);
 
     /* That erased the whole sector, so the rest has to be written again too */
-    if (state->layout_active)
-        write_block(state, ADDR_LAYOUT, &state->layout);
+    for (int i = 0; i < LAYOUT_PROFILES; i++)
+        if (state->profiles_stored >> i & 1)
+            write_block(state, (const uint8_t *)ADDR_PROFILE(i), &state->profiles[i]);
 
     if (state->keymap_active)
         write_block(state, ADDR_KEYMAP, &state->keymap);
 }
 
-/* Start using a layout if it's valid, otherwise leave everything as it was */
-enum block_status_e apply_layout(device_t *state, const layout_t *layout) {
-    enum block_status_e status = layout_validate(layout);
-
-    if (status != BLOCK_OK && status != BLOCK_EMPTY)
-        return status;
-
-    /* The mouse might be processed on the other core, don't let it see half a layout */
-    state->layout_active = false;
-    __dmb();
-    memcpy(&state->layout, layout, sizeof(layout_t));
-
-    for (int i = 0; i < NUM_SCREENS; i++)
-        state->current_monitor[i] = layout_main_monitor(&state->layout, i);
-
-    __dmb();
-    state->layout_active = status == BLOCK_OK;
-    return status;
-}
-
-/* Same for the key remaps */
+/* Start using the key remaps if they are valid, otherwise leave everything as it was */
 enum block_status_e apply_keymap(device_t *state, const keymap_t *keymap) {
     enum block_status_e status = keymap_validate(keymap);
 
@@ -165,10 +146,6 @@ enum block_status_e apply_keymap(device_t *state, const keymap_t *keymap) {
 
 void load_keymap(device_t *state) {
     apply_keymap(state, (const keymap_t *)ADDR_KEYMAP);
-}
-
-void load_layout(device_t *state) {
-    apply_layout(state, (const layout_t *)ADDR_LAYOUT);
 }
 
 void reset_config_timer(device_t *state) {
@@ -267,6 +244,7 @@ bool validate_packet(const uart_packet_t *packet) {
         GET_BLOCK_MSG,
         SAVE_BLOCK_MSG,
         CAPTURE_MSG,
+        PROFILE_MSG,
     };
     uint8_t packet_type = packet->type;
 

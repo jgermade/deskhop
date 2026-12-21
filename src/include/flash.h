@@ -57,8 +57,10 @@ typedef struct {
 extern const uint32_t crc32_lookup_table[];
 
 /* Next pages of the config sector */
-#define ADDR_LAYOUT ((const uint8_t *)ADDR_CONFIG + FLASH_PAGE_SIZE)
 #define ADDR_KEYMAP ((const uint8_t *)ADDR_CONFIG + 2 * FLASH_PAGE_SIZE)
+
+/* Layout profiles. The first one was there before the rest, on the other side of the keymap. */
+#define ADDR_PROFILE(n) ((const layout_t *)((const uint8_t *)ADDR_CONFIG + ((n) ? (n) + 2 : 1) * FLASH_PAGE_SIZE))
 
 /*==============================================================================
  *  UF2 Firmware Format Structure

@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.6)
 ## Define e.g. 0.81.2 as major 0, minor 81 and patch 2. Minor and patch go up to 99.
 ## A board only copies the firmware from the other one if this is higher than its own.
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 82)
+set(VERSION_MINOR 83)
 set(VERSION_PATCH 0)
 
 ## Release Type Selection
@@ -67,6 +67,7 @@ set(COMMON_SOURCES
   ${SRC_DIR}/keyboard.c
   ${SRC_DIR}/mouse.c
   ${SRC_DIR}/layout.c
+  ${SRC_DIR}/profiles.c
   ${SRC_DIR}/keymap.c
   ${SRC_DIR}/remap.c
   ${SRC_DIR}/access.c

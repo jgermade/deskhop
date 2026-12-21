@@ -163,6 +163,18 @@ bool layout_find_target(const layout_t *layout, int from, enum layout_side_e sid
     return false;
 }
 
+/* Find a monitor in another layout, or -1 if that computer doesn't have it there */
+int layout_same_monitor(const layout_t *layout, int monitor, const layout_t *other) {
+    const monitor_t *wanted = &layout->monitors[monitor];
+
+    for (int i = 0; i < other->count; i++)
+        if (other->monitors[i].output == wanted->output
+            && !memcmp(other->monitors[i].name, wanted->name, LAYOUT_NAME_LEN))
+            return i;
+
+    return -1;
+}
+
 /* The monitor we assume the cursor is on until we know better */
 int layout_main_monitor(const layout_t *layout, int output) {
     int first = -1;

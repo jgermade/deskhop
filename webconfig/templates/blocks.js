@@ -57,10 +57,10 @@ function handleBlockReport(data) {
   return false;
 }
 
-async function readBlock(block) {
+async function readBlock(block, profile = 0) {
   const total = BLOCK.size / BLOCK.chunk, bytes = new Uint8Array(BLOCK.size);
   blockChunks = new Map();
-  for (let i = 0; i < total; i++) await sendReport(blockMsg.get, [block << 6 | i]);
+  for (let i = 0; i < total; i++) await sendReport(blockMsg.get, [block << 6 | i, profile]);
   await waitFor(() => blockChunks.size === total, 2000);
 
   blockChunks.forEach((chunk, i) => bytes.set(chunk, (i & 0x3f) * BLOCK.chunk));
@@ -68,8 +68,9 @@ async function readBlock(block) {
   return bytes;
 }
 
-/* Send it to both boards and check what they are using afterwards. Shows how it went. */
-async function writeBlock(block, bytes, statusId) {
+/* Send it to both boards and check what they have afterwards. Shows how it went, and returns true if
+   both have it. Only layouts have several profiles. */
+async function writeBlock(block, bytes, statusId, profile = 0) {
   if (!device || !device.opened) return showStatus(statusId, 'Connect to the device first.', true);
 
   const crc = blockChecksum(bytes), isEmpty = !bytes[5];
@@ -81,19 +82,17 @@ async function writeBlock(block, bytes, statusId) {
     await sendReport(blockMsg.set, [block << 6 | i, ...bytes.subarray(i * BLOCK.chunk, (i + 1) * BLOCK.chunk)], true);
     await wait(3);
   }
-  await sendReport(blockMsg.save, [block], true);
+  await sendReport(blockMsg.save, [block, profile], true);
   await waitFor(() => blockReplies[0] && blockReplies[1], 3000);
 
   const problems = [0, 1].map(o => {
     const reply = blockReplies[o];
-    if (!reply || reply.block !== block) return `${outName(o)}'s board did not answer, does it have the same firmware?`;
+    if (!reply || reply.block !== (block | profile << 4)) return `${outName(o)}'s board did not answer, does it have the same firmware?`;
     if (reply.status > 1) return `${outName(o)}'s board rejected it: ${blockErrors[reply.status] || reply.status}.`;
     return reply.crc === (isEmpty ? 0 : crc) ? '' : `${outName(o)}'s board has something different.`;
   }).filter(Boolean);
 
   if (problems.length) showStatus(statusId, problems.join(' '), true);
-  else {
-    if (block === BLOCK.layout) showLayoutInUse(!isEmpty);
-    showStatus(statusId, isEmpty ? 'Not in use any more, on both boards.' : 'Saved on both boards, already in use.');
-  }
+  else showStatus(statusId, isEmpty ? 'Not in use any more, on both boards.' : 'Saved on both boards, already in use.');
+  return !problems.length;
 }
