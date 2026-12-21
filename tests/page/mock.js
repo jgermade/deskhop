@@ -34,7 +34,7 @@
     75: 1,
     76: 0,
     77: 0,
-    78: 8401,
+    78: undefined, // Same as the page, see below
     79: 0x72a1,
     80: 1,
     81: 0,
@@ -99,6 +99,7 @@
     if (dev.productId !== 0x107c && !window.__open) return void window.__refused++;
     if (type === 33 && n === window.__me) window.__use(d[0]);
     if (type === 22) {
+      vals[78] ??= PAGE_VERSION;
       vals[88] = stored();
       vals[86] = window.__me;
       vals[85] = window.__me ? 0 : 1;
