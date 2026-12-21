@@ -36,6 +36,10 @@ enum packet_type_e {
     PROXY_PACKET_MSG     = 23,
     REQUEST_BYTE_MSG     = 24,
     RESPONSE_BYTE_MSG    = 25,
+    SET_BLOCK_MSG        = 26,
+    GET_BLOCK_MSG        = 27,
+    SAVE_BLOCK_MSG       = 28,
+    BLOCK_STATUS_MSG     = 29,
 };
 
 typedef enum {
@@ -49,6 +53,21 @@ typedef enum {
     INT64 = 7,
     BOOL  = 8
 } type_e;
+
+/*==============================================================================
+ *  Blocks: settings too big for GET_VAL/SET_VAL, transferred in small chunks
+ *
+ *  SET / GET: data[0] = block (2 bits) | chunk (6 bits), data[1..6] = contents
+ *  SAVE:      data[0] = block. Validates what was received, then stores it.
+ *  STATUS:    data[0] = block, [1] = status, [2] = board, [3..6] = checksum in use
+ *             Sent after SAVE, or after GET with chunk = BLOCK_CHUNK_STATUS.
+ *==============================================================================*/
+
+#define BLOCK_LAYOUT       0
+#define BLOCK_CHUNK_SIZE   6
+#define BLOCK_CHUNK_MASK   0x3F
+#define BLOCK_CHUNK_STATUS 0x3F
+#define BLOCK_ID(x)        ((x) >> 6)
 
 /*==============================================================================
  *  API Request Data Structure, defines offset within struct, length, type,

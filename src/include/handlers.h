@@ -61,6 +61,10 @@ void handle_switch_lock_msg(uart_packet_t *, device_t *);
 void handle_sync_borders_msg(uart_packet_t *, device_t *);
 void handle_wipe_config_msg(uart_packet_t *, device_t *);
 void handle_write_fw_msg(uart_packet_t *, device_t *);
+void handle_set_block_msg(uart_packet_t *, device_t *);
+void handle_get_block_msg(uart_packet_t *, device_t *);
+void handle_save_block_msg(uart_packet_t *, device_t *);
+void handle_block_status_msg(uart_packet_t *, device_t *);
 
 /*==============================================================================
  *  Output Control

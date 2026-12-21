@@ -8,7 +8,6 @@ set(VERSION_MINOR 80)
 ## Release Type Selection
 option(DH_DEBUG "Build a debug version" OFF)
 option(DH_DEBUG_CDC_FLASH "Enable CDC command to trigger bootloader mode" OFF)
-option(DH_STACKED_MONITORS "PROVISIONAL: vertical crossing with the layout hardcoded in stacked.h" OFF)
 
 ## Hardware Configuration
 set(DP_PIN_DEFAULT 14 CACHE STRING "Default USB D+ Pin Number")
@@ -65,6 +64,7 @@ set(COMMON_SOURCES
   ${SRC_DIR}/setup.c
   ${SRC_DIR}/keyboard.c
   ${SRC_DIR}/mouse.c
+  ${SRC_DIR}/layout.c
   ${SRC_DIR}/tasks.c
   ${SRC_DIR}/led.c
   ${SRC_DIR}/uart.c
@@ -105,6 +105,7 @@ set(binary deskhop)
 set(DISK_ASM "${CMAKE_CURRENT_LIST_DIR}/disk/disk.S")
 set(DISK_BIN "${CMAKE_CURRENT_LIST_DIR}/disk/disk.img")
 set_property(SOURCE ${DISK_ASM} APPEND PROPERTY COMPILE_OPTIONS "-x" "assembler-with-cpp")
+set_property(SOURCE ${DISK_ASM} APPEND PROPERTY OBJECT_DEPENDS ${DISK_BIN})
 
 add_executable(${binary} ${DISK_ASM})
 
@@ -125,10 +126,6 @@ endif()
 
 if (DH_DEBUG_CDC_FLASH)
   add_definitions(-DDH_DEBUG_CDC_FLASH)
-endif()
-
-if (DH_STACKED_MONITORS)
-  add_definitions(-DDH_STACKED_MONITORS)
 endif()
   
 target_include_directories(${binary} PUBLIC ${COMMON_INCLUDES})

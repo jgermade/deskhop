@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 #include "flash.h"
+#include "layout.h"
 #include "packet.h"
 #include "screen.h"
 
@@ -114,6 +115,12 @@ typedef struct {
     int16_t mouse_buttons; // Store and update the state of mouse buttons
 
     config_t config;       // Device configuration, loaded from flash or defaults used
+
+    layout_t layout;                          // Display layout, used if layout_active is set
+    uint8_t layout_staging[sizeof(layout_t)]; // Layout being received, not validated yet
+    uint8_t current_monitor[NUM_SCREENS];     // Monitor the cursor is on, for each output
+    volatile bool layout_active;              // True if we have a valid layout
+
     queue_t hid_queue_out; // Queue that stores outgoing hid messages
     queue_t kbd_queue;     // Queue that stores keyboard reports
     queue_t mouse_queue;   // Queue that stores mouse reports
@@ -177,8 +184,6 @@ enum screen_pos_e {
     LEFT   = 1,
     RIGHT  = 2,
     MIDDLE = 3,
-    UP     = 4,
-    DOWN   = 5,
 };
 
 enum screensaver_mode_e {

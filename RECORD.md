@@ -219,3 +219,55 @@ Con `STACKED_OUTPUT` = A y los lados corregidos, 40 s de uso:
 - *Gaming Mode Default ON* desactivado; velocidades 16 / 28 en las dos.
 - Firmware compilado en local con `DH_STACKED_MONITORS=ON`. La placa del teclado lleva la primera compilación (`STACKED_OUTPUT` = B) y la del ratón la corregida. Con el ratón en la placa del Mac 1 no importa; si se cambia de placa, hay que actualizar también la del teclado.
 - Un `.uf2` de Actions o de las releases no incluye el cruce vertical.
+
+## 2026-12-21 · Sesión 2 (cont.): disposición configurable, versión sencilla
+
+Rama `disposicion-configurable`.
+
+### Diseño
+
+- `layout_t` (`src/include/layout.h`, 252 bytes): hasta 8 monitores. De cada uno se guarda su sitio en la **mesa** (mm) y en la **disposición del SO** (puntos), a qué salida pertenece, si es el principal y un nombre de 12 bytes.
+- La **mesa** decide por dónde se cruza y a qué altura aparece el cursor, también entre monitores del mismo ordenador. Las coordenadas del SO solo sirven para saber por dónde empujarlo (ver «Corrección» más abajo).
+- Va en la **segunda página del sector de configuración**, con su versión y su CRC32. `config_t` no cambia, así que los ajustes se conservan al actualizar. Sin disposición válida se usa la lógica anterior (`screen_count`, `pos`).
+- `src/layout.c` es geometría pura, sin hardware. El movimiento está en `src/mouse.c`.
+- Cada salida recuerda en qué monitor está su cursor. Al entrar en un ordenador se lleva el cursor al monitor correcto, paso a paso si hace falta.
+- El empujón se da al menos 24 puntos dentro del borde compartido, por si la disposición real no es exactamente la declarada.
+- La velocidad se iguala en puntos tomando como referencia 1920 × 1080.
+- Mensajes `SET_BLOCK` / `GET_BLOCK` / `SAVE_BLOCK` / `BLOCK_STATUS` (26–29): bloques de 6 bytes. Nada se usa hasta validar el CRC. Cada placa responde con el CRC que está usando, así que la página confirma las dos.
+- La posición en el SO se deduce de la mesa alineando los centros, o se fija a mano.
+
+### Limitaciones
+
+- Varios monitores por ordenador, solo con macOS (lo impide la página). Sin perfiles.
+- El monitor actual solo lo conoce la placa del ratón.
+
+### Compilar con la página
+
+```
+cd webconfig && python3 render.py && cd .. && python3 disk/update.py
+```
+`disk/update.py` sustituye `config.htm` en `disk.img` sin Linux ni sudo (`create.sh` sigue valiendo en CI). Después, `cmake` como antes, sin opciones especiales.
+
+### Pruebas
+
+- Simulador con dos Macs: 4000 disposiciones aleatorias y 2,4 millones de movimientos sin que el firmware pierda el cursor; también con el Arzopa declarado con 20 puntos de error.
+- Página comprimida en Chrome con un DeskHop simulado; lo guardado lo acepta `layout_validate()`.
+- Los simuladores no están en el repositorio.
+
+### Primera prueba en hardware
+
+- Instalada en las dos placas, que confirman el mismo CRC de la disposición. Los ajustes anteriores se conservaron.
+- Mac 2, 50 s de uso: 10 cruces DELL ↔ Arzopa de 10 (5 bajadas y 5 subidas), error máximo de 0,04 puntos en 133 posiciones.
+- Mac 1: pendiente de la impresión del usuario (alturas, velocidad y cruce Samsung ↔ MacBook).
+- Datos reales del Mac 1: el principal es el **MacBook** (1512 × 982 en 0, 0) y el Samsung está a **2048 × 1152** en (-2048, -98), con Y hacia abajo. No a 1920 × 1080, como se había supuesto.
+
+### Corrección: la mesa manda en todos los cruces
+
+- En la primera versión, dentro de un ordenador mandaba la disposición del SO. El usuario alineó por abajo el Samsung y el MacBook en el editor y no tuvo efecto: la posición de macOS estaba fijada a mano y era la única que contaba en ese cruce.
+- Ahora se empuja el cursor por el punto más cercano del borde que comparten en el SO y después se coloca en absoluto a la altura de la mesa. Si en el SO no se tocan por ese lado, se llega dando un rodeo.
+- Donde los monitores no se tocan en la mesa ya no se cruza, aunque en macOS sí se toquen.
+- El formato guardado no cambia.
+- La vista de la disposición del SO queda plegada en «Check against MacOS».
+- Simulador: 12 811 cruces aleatorios, ninguno fuera del borde de la mesa; el firmware anterior no pasa esa prueba.
+- En hardware (21-12-2026, las dos placas actualizadas, disposición conservada): 6 cruces DELL ↔ Arzopa de 6 en 50 s, a la altura que marca la mesa, y una resincronización automática correcta. El usuario da por buenos los cruces del Mac 1.
+- `disk.S` depende ahora de `disk.img`: antes una compilación incremental podía dejar la página anterior dentro del firmware.

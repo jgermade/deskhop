@@ -672,6 +672,26 @@ img {
 .online {
   opacity: 0.5;
 }
+/* Display layout editor */
+.layout { padding: 2em 0 2em 2em; }
+.layout-hint { color: #5a6b77; margin-bottom: 1em; }
+.layout-error { color: #b3261e; margin: 0 0 .5em; }
+.layout svg { display: block; width: 100%; background: #f4f8fb; border: 1px solid #d7e5f0; }
+.layout #desk { height: 380px; touch-action: none; user-select: none; }
+.layout #desk g { cursor: grab; }
+.layout #osPreview svg { height: 170px; margin-bottom: 1em; }
+.layout rect { stroke-width: 4; }
+.layout .out-a rect { fill: #beffa1; stroke: #5e9f41; }
+.layout .out-b rect { fill: #cfe4f7; stroke: #3b78a8; }
+.layout .selected rect { stroke: #384955; stroke-width: 9; }
+.layout text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; fill: #1e2a33; }
+.layout line { stroke: #8a99a5; stroke-width: 5; stroke-dasharray: 12 10; pointer-events: none; }
+.layout line.remote { stroke: #384955; stroke-width: 14; stroke-dasharray: none; }
+.layout-cols { display: flex; flex-wrap: wrap; gap: 3em; margin: 1.5em 0; }
+.layout-cols > div { flex: 1 1 260px; }
+.layout-pair { display: flex; align-items: center; gap: .6em; }
+.layout-pair input { min-width: 0; }
+.layout summary { cursor: pointer; font-weight: 700; margin-bottom: 1em; }
   </style>
 
   <title>DeskHop Config</title>
@@ -699,6 +719,34 @@ img {
       </div>
 
       <div class="column" style="border: 2px solid #d7e5f0; padding-right: 3em;">
+
+      
+
+<div class="layout online" id="layout">
+  <h3>Display layout</h3>
+  <p class="layout-hint">Drag the displays to match your desk, so their edges touch where the cursor should cross. Click one to edit it.
+    Arrow keys move it 1 mm, with Shift 10 mm.</p>
+
+  <svg id="desk" tabindex="0"></svg>
+
+  <div class="layout-cols">
+    <div id="displayPanel"></div>
+    <details>
+      <summary>Check against MacOS</summary>
+      <p class="layout-hint">Only needed if the cursor gets stuck between two displays of the same computer. This is how
+        System Settings › Displays should look. Small differences don't matter, the cursor follows the desk above.</p>
+      <div id="osFields"></div>
+      <div id="osPreview"></div>
+    </details>
+  </div>
+
+  <div id="layoutWarnings"></div>
+
+  <button type="button" class="button" id="layoutAdd">Add display</button>
+  <button type="button" class="button" id="layoutSave">Save layout</button>
+  <button type="button" class="button button-clear" id="layoutDisable">Stop using it</button>
+  <span id="layoutStatus" role="status"></span>
+</div>
 
 
       <div class="row">
@@ -1920,11 +1968,18 @@ async function readHandler() {
     await connectHandler();
 
   await sendReport(packetType.getValAllMsg);
+
+  /* The layout starts from the values above if there is none stored */
+  await wait(300);
+  await readLayout();
 }
 
 async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
+
+  if (handleLayoutReport(data))
+    return;
 
   updateElement(key, event);
 }
@@ -1976,6 +2031,445 @@ async function saveHandler() {
 async function wipeConfigHandler() {
   await sendReport(packetType.wipeConfigMsg, [], true);
 }
+  /* ============================================================================
+ *  Display layout editor. Desk positions and sizes are in mm, x to the right, y down.
+ *  Has to match src/include/layout.h and the "Blocks" section of src/include/protocol.h
+ * ==========================================================================*/
+const LAYOUT = {
+  magic: 0x54554F4C, version: 1, size: 252, header: 8, entry: 30, nameLen: 12,
+  maxDisplays: 8, maxPerOutput: 4, flagMain: 1, flagFixed: 2, chunk: 6, statusChunk: 0x3f,
+};
+const blockMsg = { set: 26, get: 27, save: 28, status: 29 };
+const layoutErrors = { 2: 'bad header', 3: 'bad checksum', 4: 'a display is not valid' };
+const TOUCH = 6;       /* mm, same as DESK_TOLERANCE in the firmware */
+const SNAP = 30;       /* mm */
+const OS_MACOS = 2;
+
+let displays = [];     /* {name, x, y, w, h, osW, osH, out, main, fixed: [x, y] or null} */
+let selected = null, drag = null, deskView = null;
+let layoutChunks = null, layoutReplies = {};
+
+const el = id => document.getElementById(id);
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const outName = o => `Output ${'AB'[o]}`;
+const osValue = o => Number(document.querySelector(`[data-key="${o ? 46 : 16}"]`).value);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function crc32(bytes) {
+  let crc = ~0;
+  for (const b of bytes) {
+    crc ^= b;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+  }
+  return ~crc >>> 0;
+}
+
+const diagonal = d => Math.round(Math.hypot(d.w, d.h) / 2.54) / 10;
+
+function resize(d, inches) {
+  const k = 25.4 * inches / Math.hypot(d.osW, d.osH);
+  d.w = Math.max(1, Math.round(d.osW * k));
+  d.h = Math.max(1, Math.round(d.osH * k));
+}
+
+function newDisplay(name, out, x = 0, y = 0) {
+  const d = { name, out, x, y, w: 0, h: 0, osW: 1920, osH: 1080, main: false, fixed: null };
+  resize(d, 24);
+  return d;
+}
+
+/* ---------------------------------------------------------------- Geometry */
+
+/* Length of the edge two rectangles {x, y, w, h} share, and which side of 'a' it is */
+function sharedEdge(a, b, tolerance) {
+  const alongY = [Math.max(a.y, b.y), Math.min(a.y + a.h, b.y + b.h)];
+  const alongX = [Math.max(a.x, b.x), Math.min(a.x + a.w, b.x + b.w)];
+  const sides = [
+    ['left', a.x - b.x - b.w, alongY], ['right', b.x - a.x - a.w, alongY],
+    ['top', a.y - b.y - b.h, alongX], ['bottom', b.y - a.y - a.h, alongX],
+  ];
+  for (const [side, gap, [from, to]] of sides)
+    if (Math.abs(gap) <= tolerance && to - from >= 8) return { side, from, to };
+  return null;
+}
+
+const mainOf = o => displays.find(d => d.out === o && d.main) || displays.find(d => d.out === o);
+
+/* Arrangement in OS units, starting from the main display and following the desk */
+function osArrangement(o) {
+  const mine = displays.filter(d => d.out === o), first = mainOf(o), pos = new Map();
+  if (!first) return pos;
+
+  pos.set(first, { x: 0, y: 0, w: first.osW, h: first.osH });
+  for (const d of mine)
+    if (d.fixed && d !== first) pos.set(d, { x: d.fixed[0], y: d.fixed[1], w: d.osW, h: d.osH });
+
+  const queue = [...pos.keys()];
+  while (queue.length) {
+    const a = queue.shift(), p = pos.get(a);
+    for (const b of mine) {
+      const edge = !pos.has(b) && sharedEdge(a, b, TOUCH);
+      if (!edge) continue;
+      /* Centers keep their place, as displays with different pixel sizes can't match at both ends */
+      const q = { x: 0, y: 0, w: b.osW, h: b.osH }, clamp = (v, lo, hi) => Math.round(Math.min(Math.max(v, lo), hi));
+      if (edge.side === 'left' || edge.side === 'right') {
+        q.x = edge.side === 'right' ? p.x + p.w : p.x - q.w;
+        q.y = clamp(p.y + (b.y + b.h / 2 - a.y) * p.h / a.h - q.h / 2, p.y - q.h + 32, p.y + p.h - 32);
+      } else {
+        q.y = edge.side === 'bottom' ? p.y + p.h : p.y - q.h;
+        q.x = clamp(p.x + (b.x + b.w / 2 - a.x) * p.w / a.w - q.w / 2, p.x - q.w + 32, p.x + p.w - 32);
+      }
+      pos.set(b, q);
+      queue.push(b);
+    }
+  }
+  return pos;
+}
+
+/* What is wrong with the layout. Errors prevent saving it. */
+function checkLayout() {
+  const errors = [], warnings = [];
+  let crossings = 0;
+
+  displays.forEach((a, i) => displays.slice(i + 1).forEach(b => {
+    if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > TOUCH && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > TOUCH)
+      errors.push(`${a.name} and ${b.name} overlap on the desk.`);
+    if (a.out !== b.out && sharedEdge(a, b, TOUCH)) crossings++;
+  }));
+
+  /* The cursor only crosses where the desk says so, maybe through the other computer */
+  for (const o of [0, 1]) {
+    const reached = new Set([mainOf(o)].filter(Boolean));
+    for (const a of reached)
+      for (const b of displays) if (sharedEdge(a, b, TOUCH)) reached.add(b);
+    for (const d of displays)
+      if (d.out === o && !reached.has(d)) errors.push(`There is no way from ${mainOf(o).name} to ${d.name} on the desk, make their edges touch.`);
+  }
+
+  for (const o of [0, 1]) {
+    const pos = osArrangement(o), mine = displays.filter(d => d.out === o);
+    if (!mine.length) errors.push(`${outName(o)} has no displays.`);
+    if (mine.length > LAYOUT.maxPerOutput) errors.push(`${outName(o)} has more than ${LAYOUT.maxPerOutput} displays.`);
+    if (mine.length > 1 && osValue(o) !== OS_MACOS)
+      errors.push(`${outName(o)} has several displays, which only works with MacOS for now. Set its Operating System below.`);
+
+    const seen = new Set(mine.slice(0, 1)), queue = [...seen];
+    while (queue.length) {
+      const a = queue.shift();
+      for (const b of mine)
+        if (!seen.has(b) && pos.has(a) && pos.has(b) && sharedEdge(pos.get(a), pos.get(b), 1)) { seen.add(b); queue.push(b); }
+    }
+    for (const d of mine) {
+      if (!seen.has(d)) errors.push(`${d.name} does not touch the other displays of ${outName(o)} in MacOS. Set its position under “Check against MacOS”.`);
+      if (!(d.osW > 0 && d.osH > 0)) errors.push(`${d.name} needs a resolution.`);
+    }
+    mine.forEach((a, i) => mine.slice(i + 1).forEach(b => {
+      const p = pos.get(a), q = pos.get(b);
+      if (p && q && Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 0 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 0)
+        errors.push(`${a.name} and ${b.name} overlap in the arrangement of ${outName(o)}. Set their position under “Check against MacOS”.`);
+    }));
+  }
+  if (!crossings) warnings.push('No display of one computer touches the other: you can only switch with the keyboard.');
+  return { errors, warnings };
+}
+
+/* --------------------------------------------------------- Device format */
+
+function encodeLayout(list) {
+  const bytes = new Uint8Array(LAYOUT.size), view = new DataView(bytes.buffer);
+  view.setUint32(0, LAYOUT.magic, true);
+  bytes[4] = LAYOUT.version;
+  bytes[5] = list.length;
+
+  const pos = new Map([...osArrangement(0), ...osArrangement(1)]);
+  list.forEach((d, i) => {
+    const at = LAYOUT.header + i * LAYOUT.entry, p = pos.get(d);
+    [d.x, d.y, d.w, d.h, p.x, p.y, d.osW, d.osH].forEach((v, k) => view.setInt16(at + 2 * k, Math.round(v), true));
+    bytes[at + 16] = d.out;
+    bytes[at + 17] = (d === mainOf(d.out) ? LAYOUT.flagMain : 0) | (d.fixed ? LAYOUT.flagFixed : 0);
+    /* Cut the name without leaving half a character */
+    let name = d.name, encoded = new TextEncoder().encode(name);
+    while (encoded.length > LAYOUT.nameLen) encoded = new TextEncoder().encode(name = [...name].slice(0, -1).join(''));
+    bytes.set(encoded, at + 18);
+  });
+  view.setUint32(LAYOUT.size - 4, crc32(bytes.subarray(0, LAYOUT.size - 4)), true);
+  return bytes;
+}
+
+function decodeLayout(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  if (view.getUint32(0, true) !== LAYOUT.magic || bytes[4] !== LAYOUT.version || bytes[5] > LAYOUT.maxDisplays) return null;
+  if (view.getUint32(LAYOUT.size - 4, true) !== crc32(bytes.subarray(0, LAYOUT.size - 4))) return null;
+
+  return Array.from({ length: bytes[5] }, (_, i) => {
+    const at = LAYOUT.header + i * LAYOUT.entry, name = bytes.subarray(at + 18, at + 30), end = name.indexOf(0);
+    const s16 = k => view.getInt16(at + 2 * k, true), u16 = k => view.getUint16(at + 2 * k, true);
+    return {
+      name: new TextDecoder().decode(end < 0 ? name : name.subarray(0, end)),
+      x: s16(0), y: s16(1), w: u16(2), h: u16(3), osW: u16(6), osH: u16(7), out: bytes[at + 16],
+      main: !!(bytes[at + 17] & LAYOUT.flagMain),
+      fixed: bytes[at + 17] & LAYOUT.flagFixed ? [s16(4), s16(5)] : null,
+    };
+  });
+}
+
+/* --------------------------------------------------------------- Transfer */
+
+/* Returns true if the report was about the layout */
+function handleLayoutReport(data) {
+  if (data[2] === blockMsg.get) {
+    layoutChunks?.set(data[3] & 0x3f, data.slice(4, 4 + LAYOUT.chunk));
+    return true;
+  }
+  if (data[2] === blockMsg.status) {
+    layoutReplies[data[5]] = { status: data[4], crc: new DataView(data.buffer, data.byteOffset + 6, 4).getUint32(0, true) };
+    return true;
+  }
+  return false;
+}
+
+async function waitFor(condition, ms) {
+  for (const end = Date.now() + ms; Date.now() < end && !condition();) await wait(20);
+  return condition();
+}
+
+async function readLayout() {
+  const total = LAYOUT.size / LAYOUT.chunk;
+  layoutChunks = new Map();
+  for (let i = 0; i < total; i++) await sendReport(blockMsg.get, [i]);
+  await waitFor(() => layoutChunks.size === total, 2000);
+
+  const bytes = new Uint8Array(LAYOUT.size);
+  layoutChunks.forEach((chunk, i) => bytes.set(chunk, i * LAYOUT.chunk));
+  const stored = layoutChunks.size === total && decodeLayout(bytes);
+  layoutChunks = null;
+
+  if (stored && stored.length) {
+    displays = stored;
+    layoutStatus('In use, read from the device.');
+  } else {
+    displays = layoutFromOutputs();
+    layoutStatus('Not in use yet: this is a starting point from the settings below.');
+  }
+  selected = null;
+  renderLayout();
+}
+
+/* One display per screen, in a row, the way Screen Count and Screen Position describe it */
+function layoutFromOutputs() {
+  const list = [];
+  for (const o of [0, 1]) {
+    const value = k => Number(document.querySelector(`[data-key="${k + (o ? 40 : 10)}"]`).value);
+    const right = value(7) === 2;
+    for (let i = 0; i < Math.max(1, value(1)); i++) {
+      const d = newDisplay(`${'AB'[o]}${i + 1}`, o);
+      d.x = right ? i * d.w : -(i + 1) * d.w;
+      d.main = i === 0;
+      list.push(d);
+    }
+  }
+  return list;
+}
+
+async function writeLayout(list) {
+  if (!device || !device.opened) return layoutStatus('Connect to the device first.', true);
+
+  const bytes = encodeLayout(list), crc = list.length ? new DataView(bytes.buffer).getUint32(LAYOUT.size - 4, true) : 0;
+  layoutStatus('Saving...');
+  layoutReplies = {};
+  for (let i = 0; i < LAYOUT.size / LAYOUT.chunk; i++) {
+    await sendReport(blockMsg.set, [i, ...bytes.subarray(i * LAYOUT.chunk, (i + 1) * LAYOUT.chunk)], true);
+    await wait(3);
+  }
+  await sendReport(blockMsg.save, [0], true);
+  await waitFor(() => layoutReplies[0] && layoutReplies[1], 3000);
+
+  const problems = [0, 1].map(o => {
+    const reply = layoutReplies[o];
+    if (!reply) return `${outName(o)}'s board did not answer, does it have the same firmware?`;
+    if (reply.status > 1) return `${outName(o)}'s board rejected it: ${layoutErrors[reply.status] || reply.status}.`;
+    return reply.crc === crc ? '' : `${outName(o)}'s board has a different layout.`;
+  }).filter(Boolean);
+
+  if (problems.length) layoutStatus(problems.join(' '), true);
+  else layoutStatus(list.length ? 'Saved on both boards, already in use.' : 'Not in use any more, on both boards.');
+}
+
+function layoutStatus(text, isError = false) {
+  el('layoutStatus').textContent = text;
+  el('layoutStatus').className = isError ? 'layout-error' : '';
+}
+
+/* -------------------------------------------------------------- Rendering */
+
+function renderDesk() {
+  const desk = el('desk');
+  if (!drag) {
+    const xs = displays.flatMap(d => [d.x, d.x + d.w]), ys = displays.flatMap(d => [d.y, d.y + d.h]);
+    deskView = displays.length ? [Math.min(...xs) - 150, Math.min(...ys) - 150, Math.max(...xs) - Math.min(...xs) + 300, Math.max(...ys) - Math.min(...ys) + 300] : [0, 0, 1000, 500];
+  }
+  desk.setAttribute('viewBox', deskView.join(' '));
+
+  let svg = displays.map((d, i) => `<g data-i="${i}" class="out-${'ab'[d.out]}${d === selected ? ' selected' : ''}">
+    <rect x="${d.x + 3}" y="${d.y + 3}" width="${d.w - 6}" height="${d.h - 6}" rx="8"/>
+    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 - 12}" font-size="38">${escapeHtml(d.name)}</text>
+    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 + 24}" font-size="22">${outName(d.out)} · ${diagonal(d)}"</text>
+    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 + 52}" font-size="22">${d.osW}×${d.osH}</text></g>`).join('');
+
+  displays.forEach((a, i) => displays.slice(i + 1).forEach(b => {
+    const e = sharedEdge(a, b, TOUCH);
+    if (!e) return;
+    const vertical = e.side === 'left' || e.side === 'right';
+    const at = { left: a.x, right: a.x + a.w, top: a.y, bottom: a.y + a.h }[e.side];
+    const line = vertical ? [at, e.from, at, e.to] : [e.from, at, e.to, at];
+    svg += `<line class="${a.out === b.out ? 'local' : 'remote'}" x1="${line[0]}" y1="${line[1]}" x2="${line[2]}" y2="${line[3]}"/>`;
+  }));
+  desk.innerHTML = svg;
+}
+
+function renderPanel() {
+  const d = selected, panel = el('displayPanel');
+  if (!d) {
+    panel.innerHTML = '<p class="layout-hint">No display selected.</p>';
+    el('osFields').innerHTML = '';
+    return;
+  }
+  const p = osArrangement(d.out).get(d) || { x: 0, y: 0 }, isMain = d === mainOf(d.out);
+  const number = (field, value, more = '') => `<input type="number" data-field="${field}" value="${value}" ${more}>`;
+
+  panel.innerHTML = `
+    <label>Name</label><input type="text" data-field="name" maxlength="${LAYOUT.nameLen}" value="${escapeHtml(d.name)}">
+    <label>Computer</label><select data-field="out">${[0, 1].map(o => `<option value="${o}"${o === d.out ? ' selected' : ''}>${outName(o)}</option>`).join('')}</select>
+    <label>Size (inches)</label>${number('inches', diagonal(d), 'min="5" max="100" step="0.1"')}
+    <label>Resolution (on MacOS, “Use as” in System Settings › Displays)</label>
+    <div class="layout-pair">${number('osW', d.osW, 'min="1" max="16000"')} × ${number('osH', d.osH, 'min="1" max="16000"')}</div>
+    <div><input type="checkbox" id="isMain" data-field="main"${isMain ? ' checked disabled' : ''}><label class="label-inline" for="isMain"> Main display of ${outName(d.out)}</label></div>
+    <button type="button" class="button button-clear" id="displayRemove">Remove display</button>`;
+
+  el('osFields').innerHTML = isMain ? '' : `
+    <label>Position of ${escapeHtml(d.name)}, from the main display</label>
+    <div class="layout-pair">${number('osX', p.x, d.fixed ? '' : 'readonly')} , ${number('osY', p.y, d.fixed ? '' : 'readonly')}</div>
+    <div><input type="checkbox" id="isAuto" data-field="auto"${d.fixed ? '' : ' checked'}><label class="label-inline" for="isAuto"> Work it out from the desk</label></div>`;
+}
+
+function renderPreview() {
+  el('osPreview').innerHTML = [0, 1].map(o => {
+    const pos = [...osArrangement(o)];
+    if (pos.length < 2) return '';
+    const x = Math.min(...pos.map(([, p]) => p.x)), y = Math.min(...pos.map(([, p]) => p.y));
+    const w = Math.max(...pos.map(([, p]) => p.x + p.w)) - x, h = Math.max(...pos.map(([, p]) => p.y + p.h)) - y;
+    return `<label>${outName(o)}</label>
+      <svg viewBox="${x - 40} ${y - 40} ${w + 80} ${h + 80}">${pos.map(([d, p]) => `<g class="out-${'ab'[o]}">
+        <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="20"/>
+        <text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 - 50}" font-size="150">${escapeHtml(d.name)}</text>
+        <text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + 110}" font-size="100">${p.x}, ${p.y}</text></g>`).join('')}</svg>`;
+  }).join('');
+}
+
+function renderChecks() {
+  const { errors, warnings } = checkLayout();
+  el('layoutWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="layout-error">${escapeHtml(w)}</p>`).join('');
+  el('layoutSave').disabled = errors.length > 0;
+  el('layoutAdd').disabled = displays.length >= LAYOUT.maxDisplays;
+}
+
+function renderLayout() {
+  renderDesk();
+  renderPanel();
+  renderPreview();
+  renderChecks();
+}
+
+/* ------------------------------------------------------------ Interaction */
+
+function deskPoint(event) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(el('desk').getScreenCTM().inverse());
+}
+
+/* Closest position where an edge or the center lines up with another display */
+function snapTo(d, x, y) {
+  const best = { x: Math.round(x), y: Math.round(y) }, distance = { x: SNAP, y: SNAP };
+  const consider = (axis, value, candidate) => {
+    if (Math.abs(value - candidate) < distance[axis]) {
+      distance[axis] = Math.abs(value - candidate);
+      best[axis] = Math.round(candidate);
+    }
+  };
+  for (const o of displays) {
+    if (o === d) continue;
+    for (const c of [o.x, o.x + o.w, o.x - d.w, o.x + o.w - d.w, o.x + (o.w - d.w) / 2]) consider('x', x, c);
+    for (const c of [o.y, o.y + o.h, o.y - d.h, o.y + o.h - d.h, o.y + (o.h - d.h) / 2]) consider('y', y, c);
+  }
+  return best;
+}
+
+el('desk').addEventListener('pointerdown', event => {
+  const group = event.target.closest('g');
+  selected = group ? displays[group.dataset.i] : null;
+  if (selected) {
+    const p = deskPoint(event);
+    drag = { dx: p.x - selected.x, dy: p.y - selected.y };
+    el('desk').setPointerCapture(event.pointerId);
+  }
+  renderLayout();
+});
+
+el('desk').addEventListener('pointermove', event => {
+  if (!drag) return;
+  const p = deskPoint(event);
+  Object.assign(selected, snapTo(selected, p.x - drag.dx, p.y - drag.dy));
+  renderDesk();
+});
+
+for (const type of ['pointerup', 'pointercancel'])
+  el('desk').addEventListener(type, () => { if (drag) { drag = null; renderLayout(); } });
+
+el('desk').addEventListener('keydown', event => {
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!move || !selected) return;
+  event.preventDefault();
+  selected.x += move[0] * (event.shiftKey ? 10 : 1);
+  selected.y += move[1] * (event.shiftKey ? 10 : 1);
+  renderLayout();
+});
+
+for (const id of ['displayPanel', 'osFields']) el(id).addEventListener('change', event => {
+  const field = event.target.dataset.field, value = event.target.value, d = selected;
+  if (!field || !d) return;
+  const inches = diagonal(d), p = osArrangement(d.out).get(d);
+
+  if (field === 'name') d.name = value.trim() || '?';
+  if (field === 'out') { d.out = Number(value); d.main = false; d.fixed = null; }
+  if (field === 'inches' && value > 0) resize(d, Number(value));
+  if ((field === 'osW' || field === 'osH') && value > 0) { d[field] = Math.round(value); resize(d, inches); }
+  if (field === 'main') {
+    displays.filter(o => o.out === d.out).forEach(o => { o.main = o === d; o.fixed = null; });
+  }
+  if (field === 'auto') d.fixed = event.target.checked ? null : [p.x, p.y];
+  if (field === 'osX' && d.fixed) d.fixed[0] = Math.round(value);
+  if (field === 'osY' && d.fixed) d.fixed[1] = Math.round(value);
+  renderLayout();
+});
+
+el('displayPanel').addEventListener('click', event => {
+  if (event.target.id !== 'displayRemove') return;
+  displays = displays.filter(d => d !== selected);
+  selected = null;
+  renderLayout();
+});
+
+el('layoutAdd').addEventListener('click', () => {
+  const count = o => displays.filter(d => d.out === o).length;
+  selected = newDisplay(`Display ${displays.length + 1}`, count(1) < count(0) ? 1 : 0, Math.max(0, ...displays.map(d => d.x + d.w)), Math.min(0, ...displays.map(d => d.y)));
+  displays.push(selected);
+  renderLayout();
+});
+
+el('layoutSave').addEventListener('click', () => writeLayout(displays));
+el('layoutDisable').addEventListener('click', () => writeLayout([]));
+
+/* Changing the operating system below affects what can be saved */
+for (const key of [16, 46]) document.querySelector(`[data-key="${key}"]`).addEventListener('change', renderChecks);
   </script>
 </body>
 

@@ -171,11 +171,18 @@ async function readHandler() {
     await connectHandler();
 
   await sendReport(packetType.getValAllMsg);
+
+  /* The layout starts from the values above if there is none stored */
+  await wait(300);
+  await readLayout();
 }
 
 async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
+
+  if (handleLayoutReport(data))
+    return;
 
   updateElement(key, event);
 }

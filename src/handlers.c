@@ -106,6 +106,7 @@ void screenlock_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
 void wipe_config_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
     wipe_config();
     load_config(state);
+    state->layout_active = false;
     send_value(ENABLE, WIPE_CONFIG_MSG);
 }
 
@@ -248,6 +249,7 @@ void handle_flash_led_msg(uart_packet_t *packet, device_t *state) {
 void handle_wipe_config_msg(uart_packet_t *packet, device_t *state) {
     wipe_config();
     load_config(state);
+    state->layout_active = false;
 }
 
 /* Update screensaver state after received message */
@@ -321,6 +323,72 @@ void handle_api_read_all_msg(uart_packet_t *packet, device_t *state) {
         result.data[0] = get_field_map_index(i)->idx;
         handle_api_msgs(&result, state);
     }
+}
+
+/* Tell the config page how it went. It may be connected to the other board. */
+static void send_block_status(device_t *state, uint8_t block, uint8_t status) {
+    uart_packet_t packet = {.type = BLOCK_STATUS_MSG, .data = {block, status, BOARD_ROLE}};
+    uint32_t checksum    = state->layout_active ? state->layout.checksum : 0;
+
+    memcpy(&packet.data[3], &checksum, sizeof(checksum));
+
+    if (state->config_mode_active)
+        queue_cfg_packet(&packet, state);
+    else
+        queue_packet(packet.data, BLOCK_STATUS_MSG, PACKET_DATA_LENGTH);
+}
+
+/* Status of the other board, pass it to the config page if we have one */
+void handle_block_status_msg(uart_packet_t *packet, device_t *state) {
+    if (state->config_mode_active)
+        queue_cfg_packet(packet, state);
+}
+
+/* Receive a chunk, nothing is used until it's complete and validated */
+void handle_set_block_msg(uart_packet_t *packet, device_t *state) {
+    const uint32_t offset = (packet->data[0] & BLOCK_CHUNK_MASK) * BLOCK_CHUNK_SIZE;
+
+    if (BLOCK_ID(packet->data[0]) != BLOCK_LAYOUT || offset + BLOCK_CHUNK_SIZE > sizeof(state->layout_staging))
+        return;
+
+    memcpy(&state->layout_staging[offset], &packet->data[1], BLOCK_CHUNK_SIZE);
+    reset_config_timer(state);
+}
+
+void handle_get_block_msg(uart_packet_t *packet, device_t *state) {
+    const uint32_t chunk  = packet->data[0] & BLOCK_CHUNK_MASK;
+    const uint32_t offset = chunk * BLOCK_CHUNK_SIZE;
+
+    if (BLOCK_ID(packet->data[0]) != BLOCK_LAYOUT)
+        return;
+
+    if (chunk == BLOCK_CHUNK_STATUS) {
+        send_block_status(state, BLOCK_LAYOUT, state->layout_active ? LAYOUT_OK : LAYOUT_EMPTY);
+        return;
+    }
+
+    if (!state->config_mode_active || offset + BLOCK_CHUNK_SIZE > sizeof(layout_t))
+        return;
+
+    uart_packet_t response = {.type = GET_BLOCK_MSG, .data = {packet->data[0]}};
+    if (state->layout_active)
+        memcpy(&response.data[1], (const uint8_t *)&state->layout + offset, BLOCK_CHUNK_SIZE);
+
+    queue_cfg_packet(&response, state);
+    reset_config_timer(state);
+}
+
+void handle_save_block_msg(uart_packet_t *packet, device_t *state) {
+    if (packet->data[0] != BLOCK_LAYOUT)
+        return;
+
+    enum layout_status_e status = apply_layout(state, (const layout_t *)state->layout_staging);
+
+    if (status == LAYOUT_OK || status == LAYOUT_EMPTY)
+        save_config(state);
+
+    send_block_status(state, BLOCK_LAYOUT, status);
+    reset_config_timer(state);
 }
 
 /* Process request packet and create a response */

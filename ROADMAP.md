@@ -43,6 +43,16 @@ Preguntas, en cada SO con dos o más monitores:
 
 El resultado decide la estrategia de cruce por SO en la fase 3.
 
+## Versión sencilla: disposición configurable (macOS, sin perfiles)
+
+Rama `disposicion-configurable`. Recorre las fases 2, 3 y 4 con lo mínimo. Diseño en `RECORD.md`.
+
+- [x] Firmware: disposición de hasta 8 monitores (4 por ordenador) en su propia página de flash; sin disposición guardada, todo funciona como antes.
+- [x] Protocolo por bloques, enviado a las dos placas y con respuesta de cada una.
+- [x] Cruces en los cuatro lados, entre monitores y entre ordenadores. Sustituye a `DH_STACKED_MONITORS`.
+- [x] Editor en `config.htm`.
+- [x] Probar en hardware con el escritorio de referencia.
+
 ## Fase 2 · Formato de configuración en el firmware
 
 - [ ] Estructuras nuevas en `config_t` (borrador):
@@ -51,14 +61,14 @@ El resultado decide la estrategia de cruce por SO en la fase 3.
   - Límites: 4 monitores por ordenador, 8 en total, 4 perfiles; perfil activo.
 - [ ] Subir `CURRENT_CONFIG_VERSION` y **migrar** `screen_count` / `pos` / `os` a una disposición equivalente (la misma conversión que `fromLegacy()` del prototipo).
 - [ ] Comprobar que cabe en la página de flash de la configuración y que el checksum lo cubre.
-- [ ] Protocolo: el mensaje clave/valor actual (8 bytes) no basta; añadir lectura/escritura por bloques de la disposición (p. ej. `READ_LAYOUT_CHUNK` / `WRITE_LAYOUT_CHUNK`) con validación en el firmware.
+- [x] Protocolo: el mensaje clave/valor actual (8 bytes) no basta; añadir lectura/escritura por bloques de la disposición (p. ej. `READ_LAYOUT_CHUNK` / `WRITE_LAYOUT_CHUNK`) con validación en el firmware.
 - [ ] Sincronizar la disposición con la otra placa por UART (como `SYNC_BORDERS_MSG`).
 
 ## Fase 3 · Lógica del ratón
 
-- [ ] Versión provisional del cruce vertical en macOS con disposición fija (`DH_STACKED_MONITORS`): funciona en el Mac 2 (10 cruces de 10). Falta uso prolongado y arrastrar ventanas.
+- [x] Versión provisional del cruce vertical en macOS con disposición fija (`DH_STACKED_MONITORS`): funcionó en el Mac 2 (10 cruces de 10). Sustituida por la disposición configurable.
 - [ ] Seguir la posición del cursor en coordenadas de la mesa (o del SO activo) en lugar de solo `pointer_x/y` + `screen_index`.
-- [ ] Detectar bordes en X **y en Y**; cruzar solo donde dos monitores comparten borde.
+- [x] Detectar bordes en X **y en Y**; cruzar solo donde dos monitores comparten borde.
 - [ ] Calcular el punto de llegada: posición física → monitor destino → unidades del SO → absoluto 0–32767.
 - [ ] Estrategia por SO según la fase 1 (absoluto directo en Linux; arreglo de macOS/Windows extendido a cruces verticales).
 - [ ] Atajos de perfil (Left Ctrl + Right Shift + 1..4) y confirmación con el LED.
@@ -74,9 +84,18 @@ El resultado decide la estrategia de cruce por SO en la fase 3.
 - [ ] `$hid` real: conectar, leer y guardar la disposición; leer la configuración actual al abrir.
 - [ ] Reorganizar el resto de ajustes en secciones (Ratón, Teclado, Salidas, LED, Salvapantallas) con explicaciones.
 - [ ] `render.py`: minificar antes de comprimir y usar `DecompressionStream('deflate-raw')` en lugar de `tiny-inflate` (~4,3 KB menos).
-- [ ] Mantener la página por debajo de 64 KB comprimida (hoy 14,4 KB).
+- [ ] Mantener la página por debajo de 44 KB comprimida (lo que cabe en la imagen de 64 KB; hoy 23,6 KB).
 - [ ] Prueba en vivo con el dispositivo: mostrar dónde cree el DeskHop que está el cursor.
 - [ ] Aviso para revisar las resoluciones si se cambia el escalado en el SO.
+
+## Remapeador de teclado y ratón (pedido el 21-12-2026, después de la versión sencilla)
+
+- [ ] Origen: una tecla, un botón del ratón o una combinación (teclas, botones o ambos).
+- [ ] Resultado: igual, una tecla, un botón o una combinación de ambos.
+- [ ] Cada remapeo se aplica a la salida A, a la B o a las dos.
+- [ ] Guardarlo como otro bloque (`BLOCK_*`) en una página de flash propia, y editarlo en `config.htm`.
+- [ ] Por decidir: teclado y ratón pueden ir en placas distintas (como aquí), así que una combinación de ambos necesita que las placas compartan qué hay pulsado.
+- [ ] Por decidir: prioridad frente a los atajos del DeskHop, y que nunca se pueda perder el acceso al modo configuración.
 
 ## Fase 5 · Documentación
 

@@ -108,6 +108,37 @@ void save_config(device_t *state) {
 
     /* Write the new config to flash */
     write_flash_page((uint32_t)ADDR_CONFIG - XIP_BASE, state->page_buffer);
+
+    /* That erased the whole sector, so the layout has to be written again too */
+    if (state->layout_active) {
+        memset(state->page_buffer, 0, FLASH_PAGE_SIZE);
+        memcpy(state->page_buffer, &state->layout, sizeof(layout_t));
+        write_flash_page((uint32_t)ADDR_LAYOUT - XIP_BASE, state->page_buffer);
+    }
+}
+
+/* Start using a layout if it's valid, otherwise leave everything as it was */
+enum layout_status_e apply_layout(device_t *state, const layout_t *layout) {
+    enum layout_status_e status = layout_validate(layout);
+
+    if (status != LAYOUT_OK && status != LAYOUT_EMPTY)
+        return status;
+
+    /* The mouse might be processed on the other core, don't let it see half a layout */
+    state->layout_active = false;
+    __dmb();
+    memcpy(&state->layout, layout, sizeof(layout_t));
+
+    for (int i = 0; i < NUM_SCREENS; i++)
+        state->current_monitor[i] = layout_main_monitor(&state->layout, i);
+
+    __dmb();
+    state->layout_active = status == LAYOUT_OK;
+    return status;
+}
+
+void load_layout(device_t *state) {
+    apply_layout(state, (const layout_t *)ADDR_LAYOUT);
 }
 
 void reset_config_timer(device_t *state) {
@@ -195,6 +226,9 @@ bool validate_packet(uart_packet_t *packet) {
         SAVE_CONFIG_MSG,
         REBOOT_MSG,
         PROXY_PACKET_MSG,
+        SET_BLOCK_MSG,
+        GET_BLOCK_MSG,
+        SAVE_BLOCK_MSG,
     };
     uint8_t packet_type = packet->type;
 
