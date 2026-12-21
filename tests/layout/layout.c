@@ -179,12 +179,19 @@ static const char *nm(void) {
         printf(" -> %s (%.0f,%.0f)\n", nm(), cx[S->active_output], cy[S->active_output]);                    \
         fails += !k;                                                                                         \
     } while (0)
+/* A real desk: two displays of one computer stacked, next to two of the other one, all with their bottoms
+   aligned. The arrangement in MacOS is different. */
 static layout_t user(void) {
-    layout_t l;
-    FILE *f = fopen("/private/tmp/claude-501/s/790962298208/scratchpad/layout-abajo.bin", "rb");
-    if (fread(&l, 1, sizeof l, f) != sizeof l)
-        abort();
-    fclose(f);
+    layout_t l = {
+        .count = 4,
+        .monitors = {
+            {0, 0, 527, 296, 0, 0, 1920, 1080, 0, MONITOR_FLAG_MAIN, "DELL"},
+            {172, 296, 296, 197, 448, 1080, 1440, 960, 0, MONITOR_FLAG_FIXED, "Arzopa"},
+            {527, -53, 620, 349, -2048, -98, 2048, 1152, 1, MONITOR_FLAG_FIXED, "Samsung"},
+            {1147, 100, 302, 196, 0, 0, 1512, 982, 1, MONITOR_FLAG_MAIN, "MacBook"},
+        },
+    };
+    seal(&l);
     return l;
 }
 static double maxj;
