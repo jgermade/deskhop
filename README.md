@@ -113,6 +113,8 @@ Alternatively, you can use the [pre-built images](https://github.com/jgermade/de
 
 ## Upgrading firmware
 
+**From the config page** - (firmware 0.85 and later) Open the [config page](https://jgermade.github.io/deskhopper/config/), go to Device and press *Check for updates*. The board checks the whole file before replacing its firmware, asks you to hold both Shift keys, and then the other board copies it. If it loses power halfway, it shows up as the RPI-RP2 drive: copy the .uf2 file there.
+
 **Option 1** - (firmware 0.6 and later) Put the device in "config mode" by simultaneously pressing **left ctrl + right shift + c + o**. Device your keyboard is plugged into will reboot and turn into a USB drive called "DESKHOPPER". All you need to do is copy the .uf2 file to it. Once image is verified, device will flash and reboot, then proceed to upgrade the other board. During this operation the led will blink. Once it's done, it will write flash and reboot, completing the operation.
 
 _Note_ - This is not an actual generic USB drive, you can't use it to copy files to it.
@@ -357,7 +359,7 @@ Some features are missing on purpose, despite the fact it would make the device 
 
 - There is no copy-paste or _any_ information sharing between systems. This prevents information leakage.
 - No webhid device management without explicit user consent, given with the keyboard connected to the device: either the configuration mode, or holding both Shift keys when the config page asks. While it lasts, any program on that computer could use it too, so disconnect when you are done. No other inbound connectivity from the output computers, with the only exception of standard keyboard LED on/off messages and hard limited to 1 byte of data.
-- No FW upgrade triggering from the outputs. Only explicit and deliberate user action through a special keyboard shortcut may do that.
+- No FW upgrade triggering from the outputs. Only explicit and deliberate user action on the keyboard may do that: a special shortcut, or holding both Shift keys when the config page has a new version ready to install.
 - No plugged-in keyboard/mouse custom endpoints are exposed or information forwarded towards these devices. Their potential vulnerabilities are effectively firewalled from the computer.
 - No input history is allowed to be retained.
 - No device-initiated keystrokes, for any reason. Only thing that comes out is what you type/trigger.

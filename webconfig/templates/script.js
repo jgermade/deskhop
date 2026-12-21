@@ -146,7 +146,9 @@ function showDevice() {
 
   const version = deviceValues[78];
   showNotice(isConnected && version && version !== PAGE_VERSION
-    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. The page on the DESKHOPPER drive always matches the board.` : '');
+    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. ${location.protocol !== 'file:' && version > PAGE_VERSION
+      ? 'Reload the page to get the latest one.' : 'The page on the DESKHOPPER drive always matches the board.'}` : '');
+  showUpdate();
 }
 
 /* Explain the consequences and call 'action' if the user agrees */
@@ -337,7 +339,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleAccessReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);

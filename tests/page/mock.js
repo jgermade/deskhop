@@ -88,6 +88,42 @@
     vals[87] = p;
     emit(33, [p, stored()]);
   };
+  /* What is on GitHub: a made up firmware, with the version it's asked to have */
+  window.__publish = async (version, number, damage) => {
+    const image = new Uint8Array(262144), view = new DataView(image.buffer);
+    for (let i = 0; i < 258048; i++) image[i] = (i >> 8) % 2 ? i * 7 + (i >> 8) : 0;
+    view.setUint32(258048, 0xf00d, true);
+    view.setUint16(258052, number, true);
+    view.setUint32(258054, crc(image.subarray(0, 258048)), true);
+    const file = new Uint8Array(524288);
+    for (let i = 0; i < 1024; i++) file.set(image.subarray(i * 256, i * 256 + 256), i * 512 + 32);
+    const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', file))].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (damage) file[1000] ^= 1;
+    window.__image = image;
+    window.__fetched = [];
+    window.fetch = async url => {
+      window.__fetched.push(url);
+      return new Response(url.endsWith('latest.json') ? JSON.stringify({version, number, sha256, file: 'deskhopper.uf2'}) : file);
+    };
+  };
+  window.fetch = async () => { throw Error('offline'); };
+  const up = window.__up = {step: 0, got: new Uint8Array(262144), at: 0, stopAt: 0, notNewer: false};
+  const upSay = s => emit(34, [s, 0, 0, 0, ...u32(up.at)]);
+  window.__upConfirm = () => up.step === 2 && upSay(up.step = 3);
+  window.__upExpire = () => upSay(up.step = 0);
+  function update(type, d) {
+    if (type === 34 && d[0] === 0) return up.step && upSay(up.step = 0);
+    if (type === 34 && d[0] === 1) return up.at = 0, upSay(up.step = 1);
+    if (type === 34 && d[0] === 3) {
+      if (up.step === 1) up.step = up.notNewer ? 6 : up.at === 262144 && up.got.every((b, i) => b === window.__image[i]) ? 2 : 5;
+      if (up.step === 2 && dev.productId === 0x107c) setTimeout(() => window.__upConfirm(), 20);
+      return upSay(up.step);
+    }
+    if (up.step !== 1 || up.stopAt && up.at >= up.stopAt) return;
+    up.got.set(type === 35 ? d : new Uint8Array(256), up.at);
+    up.at += type === 35 ? 8 : 256;
+    if (up.at % 4096 === 0) upSay(1);
+  }
   function handle(n, type, d) {
     const b = boards[n];
     if (type === 32) {
@@ -97,6 +133,7 @@
       return;
     }
     if (dev.productId !== 0x107c && !window.__open) return void window.__refused++;
+    if (type === 34 || type === 35) return n === window.__me && update(type, d);
     if (type === 33 && n === window.__me) window.__use(d[0]);
     if (type === 22) {
       vals[78] ??= PAGE_VERSION;

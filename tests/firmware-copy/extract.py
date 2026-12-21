@@ -5,7 +5,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 FUNCTIONS = {
-    "utils.c": ["is_copying_firmware", "request_byte"],
+    "utils.c": ["is_flash_busy", "is_copying_firmware", "request_byte"],
     "handlers.c": ["handle_request_byte_msg", "handle_response_byte_msg", "handle_heartbeat_msg",
                    "set_config_mode", "config_enable_hotkey_handler", "handle_config_mode_msg"],
     "tasks.c": ["firmware_upgrade_task"],

@@ -77,8 +77,14 @@
     <section role="tabpanel" id="panelLayouts" aria-labelledby="tabLayouts" hidden>
       <header class="save-bar">
         <h2>Layouts</h2>
+        <nav class="online" id="profiles" hidden>
+          {% for i in range(4) %}
+          <button type="button" data-profile="{{ i }}">Profile {{ i + 1 }} <small></small></button>
+          {% endfor %}
+        </nav>
         <div class="online">
           <span id="layoutStatus" role="status"></span>
+          <button type="button" class="button" id="profileUse" hidden>Use this one now</button>
           <button type="button" class="button button-primary" id="layoutSave">Save layout</button>
         </div>
       </header>
@@ -113,7 +119,12 @@
           <div class="fields">
             {% for item in status %}{% include "form.html" with context %}{% endfor %}
           </div>
+          <p class="update"><span id="updateStatus" role="status"></span> <a id="updateNews" target="_blank" rel="noopener" hidden>What's new</a></p>
+          <progress id="updateProgress" max="1" value="0" aria-label="Firmware sent"></progress>
+          <p class="hint" id="updateManual" hidden>This board can't be updated from here yet: <a id="updateFile">download the file</a>, press Left Shift + Right Shift + A and copy it to the RPI-RP2 drive.</p>
           <div class="toolbar">
+            <button type="button" class="button button-primary" id="updateInstall" data-handler="installUpdateHandler" hidden></button>
+            <button type="button" class="button" data-handler="checkUpdateHandler">Check for updates</button>
             <button type="button" class="button" data-handler="readHandler">Read again</button>
             <button type="button" class="button button-clear last" data-handler="wipeConfigHandler">Wipe config…</button>
           </div>
@@ -155,6 +166,7 @@
   <script>
   {% include "script.js" %}
   {% include "blocks.js" %}
+  {% include "update.js" %}
   {% include "layout.js" %}
   {% include "remap.js" %}
   </script>

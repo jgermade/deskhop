@@ -72,6 +72,12 @@ typedef struct {
 } fw_upgrade_state_t;
 
 typedef struct {
+    volatile uint8_t step; // One of update_status_e
+    uint32_t address;      // How much we have
+    uint32_t since;        // When did we start the step, or last hear from the page
+} update_state_t;
+
+typedef struct {
     uint32_t magic_header;
     uint32_t version;
 
@@ -158,6 +164,7 @@ typedef struct {
     uint8_t profiles_stored;              // Bitmask, which ones have something
     layout_t layout;                      // Copy of the one in use, if layout_active is set
     uint8_t current_monitor[NUM_SCREENS]; // Monitor the cursor is on, for each output
+    uint8_t monitor_known;                // Bitmask, outputs where that's not just a guess
     volatile bool layout_active;          // True if we have a valid layout
 
     keymap_t keymap;                      // Key remaps, used if keymap_active is set
@@ -181,6 +188,7 @@ typedef struct {
 
     /* Firmware */
     fw_upgrade_state_t fw;           // State of the firmware upgrader
+    update_state_t update;           // Firmware from the config page
     firmware_metadata_t _running_fw; // RAM copy of running fw metadata
     uint32_t fw_served_at;           // When did the other board last ask for our firmware, 0 = never
     bool reboot_requested;           // If set, stop updating watchdog

@@ -107,7 +107,7 @@ void screenlock_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
 
 /* When pressed, erases stored config in flash and loads defaults on both boards */
 void wipe_config_hotkey_handler(device_t *state, hid_keyboard_report_t *report) {
-    if (state->fw.upgrade_in_progress)
+    if (is_flash_busy(state))
         return;
 
     wipe_config();
@@ -268,7 +268,7 @@ void handle_flash_led_msg(uart_packet_t *packet, device_t *state) {
 
 /* When this message is received, wipe the local flash config */
 void handle_wipe_config_msg(uart_packet_t *packet, device_t *state) {
-    if (state->fw.upgrade_in_progress)
+    if (is_flash_busy(state))
         return;
 
     wipe_config();
@@ -427,7 +427,7 @@ void handle_save_block_msg(uart_packet_t *packet, device_t *state) {
     const uint8_t profile = packet->data[1];
     enum block_status_e status;
 
-    if (state->fw.upgrade_in_progress)
+    if (is_flash_busy(state))
         status = BLOCK_BUSY;
     else if (block == BLOCK_LAYOUT)
         status = apply_layout(state, profile, (const layout_t *)state->block_staging);
@@ -515,7 +515,7 @@ void handle_heartbeat_msg(uart_packet_t *packet, device_t *state) {
     if (DISABLE_FW_UPGRADE)
         return;
 
-    if (state->fw.upgrade_in_progress)
+    if (is_flash_busy(state))
         return;
 
     /* If the other board isn't running a newer version, we are done */

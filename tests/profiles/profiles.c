@@ -92,9 +92,11 @@ int main(void) {
 
     B[0].current_monitor[0] = B[1].current_monitor[0] = 1;
     B[0].current_monitor[1] = B[1].current_monitor[1] = 2;
+    B[0].monitor_known = B[1].monitor_known = 3;
     check(IS(0, "Arzopa") && IS(1, "Samsung"), "cursor en Arzopa y en Samsung");
     check(save(1, at_mouse) == BLOCK_OK && B[0].config.profile == 0 && IS(1, "Samsung"), "guardar el 2 no cambia el que se usa");
     press(2);
+    check(!B[0].monitor_known && !B[1].monitor_known, "al cambiar de perfil, el monitor de cada cursor es una suposicion");
     check(agree() && B[0].config.profile == 1 && blinks == 1 && told == 1, "el atajo cambia las dos placas y avisa a la pagina");
     check(IS(0, "Arzopa") && IS(1, "Samsung"), "el cursor sigue en el mismo monitor, aunque cambie de sitio en la lista");
     B[0].current_monitor[1] = 1;

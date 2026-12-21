@@ -94,13 +94,18 @@ h4.wide { margin-top: .3rem; padding-top: 1.1rem; border-top: 1px solid var(--li
 .has-layout .only-without-layout, .output:not(.has-screensaver) .only-with-screensaver { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.1rem; }
 .toolbar .last { margin-left: auto; }
-.toolbar .hint { flex-basis: 100%; }
-#profiles { margin-top: 0; }
-#profiles [data-profile] { color: var(--muted); }
-#profiles .is-stored { color: var(--ink); }
-#profiles [aria-pressed=true] { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
-#profiles small { margin-left: .45rem; color: var(--muted); }
+/* Tabs on the line of their save bar */
+#profiles { display: flex; align-self: stretch; margin: -.7rem auto -.7rem 0; overflow-x: auto; scrollbar-width: none; }
+#profiles button { padding: .7rem .9rem; border: 0; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
+#profiles button:hover, #profiles .is-stored { color: var(--ink); }
+#profiles [aria-pressed=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--orange); }
+#profiles small { margin-left: .3rem; font-weight: 400; color: var(--muted); }
 #profiles small:empty { display: none; }
+@media (max-width: 40rem) {
+  #profiles button { padding-inline: .6rem; }
+  #profiles button:not(.is-stored) small { display: none; }
+}
+#profiles + div { flex: 1 1 18rem; flex-wrap: nowrap; justify-content: flex-end; text-align: right; }
 .hint { color: var(--muted); }
 .error { margin-top: .7rem; }
 .error, .save-bar .error { color: var(--error); }
@@ -137,6 +142,14 @@ details > * + * { margin-top: .8rem; }
 .remap select[data-do=outputs] { max-width: none; }
 .remap-arrow { font-size: 1.5rem; color: var(--muted); }
 #captureBanner { position: fixed; inset: 0 0 auto; z-index: 10; padding: 1rem; background: #c14a24; color: #fff; text-align: center; }
+
+/* Nothing else should be sent during an update */
+body:not(.is-updating) #updateProgress { display: none; }
+.update { margin: 1rem 0 0; }
+.update:has(#updateStatus:empty) { display: none; }
+.card a { color: #1c6571; }
+#updateProgress { width: 100%; accent-color: var(--orange); }
+.is-updating .online button, .is-updating #exitButton { pointer-events: none; opacity: .5; }
   </style>
 
   <title>DeskHopper Config</title>
@@ -851,8 +864,20 @@ details > * + * { margin-top: .8rem; }
     <section role="tabpanel" id="panelLayouts" aria-labelledby="tabLayouts" hidden>
       <header class="save-bar">
         <h2>Layouts</h2>
+        <nav class="online" id="profiles" hidden>
+          
+          <button type="button" data-profile="0">Profile 1 <small></small></button>
+          
+          <button type="button" data-profile="1">Profile 2 <small></small></button>
+          
+          <button type="button" data-profile="2">Profile 3 <small></small></button>
+          
+          <button type="button" data-profile="3">Profile 4 <small></small></button>
+          
+        </nav>
         <div class="online">
           <span id="layoutStatus" role="status"></span>
+          <button type="button" class="button" id="profileUse" hidden>Use this one now</button>
           <button type="button" class="button button-primary" id="layoutSave">Save layout</button>
         </div>
       </header>
@@ -860,19 +885,7 @@ details > * + * { margin-top: .8rem; }
       
 
 <section class="card layout online" id="layout">
-  <div class="toolbar" id="profiles" hidden>
-    
-    <button type="button" class="button" data-profile="0">Profile 1 <small></small></button>
-    
-    <button type="button" class="button" data-profile="1">Profile 2 <small></small></button>
-    
-    <button type="button" class="button" data-profile="2">Profile 3 <small></small></button>
-    
-    <button type="button" class="button" data-profile="3">Profile 4 <small></small></button>
-    
-    <button type="button" class="button button-clear" id="profileUse">Use this one now</button>
-    <p class="hint wide">For displays that move to the other computer, for example with an HDMI switch. Press Left Ctrl + Left Shift + 1 to 4 to change.</p>
-  </div>
+  <p class="hint" id="profilesHint">Profiles are for displays that move to the other computer, for example with an HDMI switch. Press Left Ctrl + Left Shift + 1 to 4 to change.</p>
 
   <svg id="desk" tabindex="0"></svg>
   <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
@@ -982,7 +995,12 @@ details > * + * { margin-top: .8rem; }
 </label>
 
           </div>
+          <p class="update"><span id="updateStatus" role="status"></span> <a id="updateNews" target="_blank" rel="noopener" hidden>What's new</a></p>
+          <progress id="updateProgress" max="1" value="0" aria-label="Firmware sent"></progress>
+          <p class="hint" id="updateManual" hidden>This board can't be updated from here yet: <a id="updateFile">download the file</a>, press Left Shift + Right Shift + A and copy it to the RPI-RP2 drive.</p>
           <div class="toolbar">
+            <button type="button" class="button button-primary" id="updateInstall" data-handler="installUpdateHandler" hidden></button>
+            <button type="button" class="button" data-handler="checkUpdateHandler">Check for updates</button>
             <button type="button" class="button" data-handler="readHandler">Read again</button>
             <button type="button" class="button button-clear last" data-handler="wipeConfigHandler">Wipe config…</button>
           </div>
@@ -1217,7 +1235,9 @@ function showDevice() {
 
   const version = deviceValues[78];
   showNotice(isConnected && version && version !== PAGE_VERSION
-    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. The page on the DESKHOPPER drive always matches the board.` : '');
+    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. ${location.protocol !== 'file:' && version > PAGE_VERSION
+      ? 'Reload the page to get the latest one.' : 'The page on the DESKHOPPER drive always matches the board.'}` : '');
+  showUpdate();
 }
 
 /* Explain the consequences and call 'action' if the user agrees */
@@ -1408,7 +1428,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleAccessReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);
@@ -1580,6 +1600,157 @@ async function writeBlock(block, bytes, statusId, profile = 0) {
   else showStatus(statusId, isEmpty ? 'Not in use any more, on both boards.' : 'Saved on both boards, already in use.');
   return !problems.length;
 }
+  /* ============================================================================
+ *  Firmware updates: the board next to us gets the one published with the last
+ *  release, and the other board copies it. Has to match src/update.c
+ * ==========================================================================*/
+const PUBLISHED = 'https://jgermade.github.io/deskhopper/firmware/';
+const UPDATES_SINCE = 8502; /* v0.84.2, older boards can't be updated from here */
+const IMAGE_SIZE = 256 * 1024, METADATA_AT = IMAGE_SIZE - 4096, FLASH_PAGE = 256, FLASH_SECTOR = 4096;
+const updateMsg = { command: 34, data: 35 };
+const updateDo = { cancel: 0, start: 1, blankPage: 2, finish: 3 };
+const updateIs = { idle: 0, receiving: 1, ready: 2, installing: 3 };
+const updateErrors = { 0: 'Nobody confirmed it in time, nothing has changed.', 4: 'The boards are copying their firmware from each other, try again in a minute.', 5: 'The board did not get it right, try again.',
+  6: 'The board already has this version or a newer one.', 7: 'Updates are disabled in the firmware of this board.' };
+
+let available = null, updateReply = {}, isUpdating = false;
+
+const updateStatus = (text, isError) => showStatus('updateStatus', text, isError);
+
+/* Returns true if the report was about an update */
+function handleUpdateReport(data) {
+  if (data[2] !== updateMsg.command) return false;
+  updateReply = { status: data[3], received: new DataView(data.buffer, data.byteOffset + 7, 4).getUint32(0, true) };
+  return true;
+}
+
+function showUpdate() {
+  const isNew = !!available && deviceValues[78] < available.number, isManual = isNew && deviceValues[78] < UPDATES_SINCE;
+  el('updateInstall').hidden = !isNew || isManual;
+  el('updateManual').hidden = !isManual;
+  el('updateNews').hidden = !isNew;
+  if (!isNew) return;
+
+  el('updateInstall').textContent = `Install v${available.version}`;
+  el('updateNews').href = `https://github.com/jgermade/deskhopper/releases/tag/v${available.version}`;
+  el('updateFile').href = PUBLISHED + available.file;
+}
+
+/* Only when asked to, the page works without a connection */
+async function checkUpdateHandler() {
+  updateStatus('Checking…');
+  try {
+    const response = await fetch(`${PUBLISHED}latest.json`, { cache: 'no-store' });
+    if (!response.ok) throw Error(response.status);
+    available = await response.json();
+  } catch {
+    available = null;
+    showUpdate();
+    return updateStatus('Could not reach GitHub. Is there a connection?', true);
+  }
+  const mine = deviceValues[78];
+  showUpdate();
+  updateStatus(mine < available.number ? `v${available.version} is available.`
+    : mine > available.number ? `This board is ahead of the last release, v${available.version}.` : 'This is the latest version.');
+}
+
+/* A UF2 file has blocks of 512 bytes, with 256 of contents each */
+async function downloadFirmware() {
+  const response = await fetch(PUBLISHED + available.file, { cache: 'no-store' });
+  if (!response.ok) throw Error('Could not download it.');
+  const file = new Uint8Array(await response.arrayBuffer());
+
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', file))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const image = new Uint8Array(IMAGE_SIZE);
+  if (hash === available.sha256 && file.length === IMAGE_SIZE * 2) {
+    for (let i = 0; i < IMAGE_SIZE / FLASH_PAGE; i++) image.set(file.subarray(i * 512 + 32, i * 512 + 32 + FLASH_PAGE), i * FLASH_PAGE);
+
+    /* Magic, version and checksum */
+    const view = new DataView(image.buffer, METADATA_AT);
+    if (view.getUint32(0, true) === 0xf00d && view.getUint16(4, true) === available.number && view.getUint32(6, true) === crc32(image.subarray(0, METADATA_AT)))
+      return image;
+  }
+  throw Error('The download is damaged or was just replaced, try again in a few minutes.');
+}
+
+const updateFailure = () => Error(!device?.opened ? 'The board was disconnected. It still has its firmware.' : updateErrors[updateReply.status] || 'The board stopped answering. It still has its firmware.');
+
+async function updateCommand(command, expected, ms = 3000) {
+  updateReply = {};
+  await sendReport(updateMsg.command, [command]);
+  await waitFor(() => 'status' in updateReply || !device?.opened, ms);
+  if (!expected.includes(updateReply.status)) throw updateFailure();
+}
+
+async function sendFirmware(image) {
+  await updateCommand(updateDo.start, [updateIs.receiving]);
+  for (let at = 0; at < IMAGE_SIZE; at += FLASH_PAGE) {
+    const page = image.subarray(at, at + FLASH_PAGE);
+    if (page.some(b => b)) for (let i = 0; i < FLASH_PAGE; i += 8) await sendReport(updateMsg.data, page.subarray(i, i + 8));
+    else await sendReport(updateMsg.command, [updateDo.blankPage]);
+
+    const sent = at + FLASH_PAGE;
+    if (sent % FLASH_SECTOR) continue;
+    if (!await waitFor(() => updateReply.received === sent || !device?.opened, 3000) || !device?.opened) throw updateFailure();
+    el('updateProgress').value = sent / IMAGE_SIZE;
+  }
+}
+
+/* It asks for both Shift keys again, being connected is not enough to replace the firmware */
+async function confirmFirmware() {
+  const dialog = el('accessDialog'), isAnswered = () => updateReply.status !== updateIs.ready || !device?.opened;
+  const expected = [updateIs.ready, updateIs.installing];
+
+  await updateCommand(updateDo.finish, expected);
+  if (!inConfigMode()) {
+    el('accessTitle').textContent = `Install v${available.version}?`;
+    dialog.showModal();
+    while (dialog.open && !isAnswered()) {
+      await waitFor(() => !dialog.open || isAnswered(), 10000);
+      if (dialog.open && !isAnswered()) await updateCommand(updateDo.finish, expected);
+    }
+  }
+  const isCancelled = !inConfigMode() && !dialog.open;
+  dialog.close();
+  if (isCancelled) {
+    await sendReport(updateMsg.command, [updateDo.cancel]);
+    return false;
+  }
+  if (!await waitFor(isAnswered, 3000) || updateReply.status !== updateIs.installing) throw updateFailure();
+  return true;
+}
+
+function installUpdateHandler() {
+  askFirst(`Install v${available.version}?`, [
+    'It takes about a minute. The cursor may stutter while the board gets it.',
+    'Then this board restarts, and the other one copies it through the cable and restarts too.',
+    'Leave everything plugged in for two minutes. Your settings stay.',
+  ], 'Download and install', async () => {
+    const { version } = available;
+    isUpdating = true;
+    document.body.classList.add('is-updating');
+    el('updateProgress').value = 0;
+    try {
+      updateStatus('Downloading…');
+      const image = await downloadFirmware();
+      updateStatus('Sending it to the board…');
+      await sendFirmware(image);
+      if (await confirmFirmware()) {
+        available = null;
+        updateStatus(`Installing v${version}. Leave both boards plugged in for two minutes, then connect again.`);
+      } else updateStatus('Cancelled, nothing has changed.');
+    } catch (error) {
+      el('accessDialog').close();
+      if (device?.opened) await sendReport(updateMsg.command, [updateDo.cancel]);
+      updateStatus(error.message, true);
+    }
+    isUpdating = false;
+    document.body.classList.remove('is-updating');
+    showUpdate();
+  });
+}
+
+addEventListener('beforeunload', event => { if (isUpdating) event.preventDefault(); });
   /* ============================================================================
  *  Display layout editor. Desk positions and sizes are in mm, x to the right, y down.
  *  Has to match src/include/layout.h
@@ -1761,7 +1932,7 @@ async function readLayout() {
     if (stored && stored.length) drafts[p] = stored;
     else profilesStored &= ~(1 << p);
   }
-  el('profiles').hidden = isOld;
+  el('profiles').hidden = el('profilesHint').hidden = isOld;
   profile = -1;
   openProfile(profileInUse);
 }

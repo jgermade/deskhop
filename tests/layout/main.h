@@ -54,7 +54,7 @@ typedef struct {
     uint8_t board_role;
     queue_t mouse_queue;
     layout_t layout;
-    uint8_t current_monitor[2];
+    uint8_t current_monitor[2]; uint8_t monitor_known;
     volatile bool layout_active, keymap_active;
     queue_t kbd_queue;
 } device_t;

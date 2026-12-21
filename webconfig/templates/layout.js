@@ -179,7 +179,7 @@ async function readLayout() {
     if (stored && stored.length) drafts[p] = stored;
     else profilesStored &= ~(1 << p);
   }
-  el('profiles').hidden = isOld;
+  el('profiles').hidden = el('profilesHint').hidden = isOld;
   profile = -1;
   openProfile(profileInUse);
 }

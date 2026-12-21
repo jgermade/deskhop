@@ -71,6 +71,7 @@ set(COMMON_SOURCES
   ${SRC_DIR}/keymap.c
   ${SRC_DIR}/remap.c
   ${SRC_DIR}/access.c
+  ${SRC_DIR}/update.c
   ${SRC_DIR}/tasks.c
   ${SRC_DIR}/led.c
   ${SRC_DIR}/uart.c
