@@ -93,8 +93,8 @@ La PR #1 se fusionó en `main` como un único commit (`95fc203`).
 | B | Mac 2 (DELL + Arzopa apilados, con admin) | Left | Linux (valor por defecto) | 1 |
 
 - Speed X 16, Speed Y 28 y bordes sin calibrar (0 / 32767) en las dos.
-- Con `Screen Count = 1` no se llama nunca a `switch_virtual_desktop()`, así que **las dos salidas mandan coordenadas absolutas puras**: el comportamiento diario ya es el resultado de la prueba de la fase 1.
-- El prototipo tiene A y B al revés que el dispositivo (pendiente en el ROADMAP, fase 4).
+- Con `Screen Count = 1` no se llama nunca a `switch_virtual_desktop()`, así que las dos salidas mandan coordenadas absolutas puras, **salvo en modo juego** (relativo). *Gaming Mode Default ON* estaba marcado, así que el uso diario hasta el 21-12-2026 era en relativo y no servía como resultado de la fase 1 (ver sesión 2).
+- **Corrección (sesión 2):** la columna *Ordenador* de esta tabla está al revés. La salida A es el Mac 2 y la B, el Mac 1, como en el prototipo.
 
 ### Procedimiento de la fase 1 (macOS, sin admin)
 
@@ -124,3 +124,83 @@ Claude Code en el **Mac 2**, nueva rama desde `main`:
 1. Preparar el entorno (repositorio, Claude Code, Homebrew con `cmake` y compilador ARM).
 2. Fase 1: medir en el Mac 2 y luego en el Mac 1, anotar los resultados aquí y decidir la estrategia de cruce por SO.
 3. Fase 2: diseño del formato de configuración.
+
+## 2026-12-21 · Sesión 2: mediciones de la fase 1 en el Mac 2
+
+Rama `fase-1-mediciones`.
+
+### Entorno
+
+- Mac 2: Mac mini M4 (`Mac16,10`), macOS 27.2.1, con permisos de administrador. Tiene `cmake` y `swiftc`. Compilador ARM 16.2.rel1 en `~/.local/arm-gnu-toolchain/Payload/bin` (extraído del `.pkg` de Homebrew, que pide contraseña de administrador; se quita borrando la carpeta).
+- Pantallas en puntos (origen arriba a la izquierda, Y hacia abajo): DELL 1920 × 1080 en (0, 0), principal; Arzopa **1440 × 960** en (448, 1080). Las dos a escala 2.
+- En macOS el Arzopa no está centrado bajo el DELL (sería x = 240). Falta confirmar si físicamente tampoco.
+
+### Método
+
+Registrador en Swift con `IOHIDManager`: valores X/Y que manda el DeskHop (absolutos y relativos) emparejados con la posición del cursor (`CGEvent.location`) cada 10 ms. Necesita permiso de *Monitorización de entrada*.
+
+### Resultado: DELL como principal, `Screen Count = 1`
+
+- **Partiendo del DELL, el ratón absoluto no sale del DELL.** 0–32767 corresponde a x = 0–1920 e y = 0–1080, con error máximo de 0,02 puntos en 22 posiciones estables.
+- Empujando hacia abajo (Y absoluta fija en 32767, x entre 852 y 1201, dentro del ancho del Arzopa) el cursor se queda en y = 1079,98. No pasó nunca al Arzopa.
+- Queda **descartado para esta configuración** el supuesto de que el absoluto cubre el rectángulo que engloba los monitores (1920 × 2040).
+- En modo juego (relativo) el cursor sí recorre los dos monitores.
+
+### Resultado: cursor colocado en el Arzopa por software
+
+A los 4 s de movimiento absoluto, `CGWarpMouseCursorPosition` lleva el cursor al centro del Arzopa y se sigue moviendo el ratón del DeskHop.
+
+- **El absoluto se refiere al monitor donde está el cursor, no al principal.** Tras el salto, 0–32767 pasa a cubrir el Arzopa entero (x = 448–1888, y = 1080–2040), con error máximo de 0,03 puntos en 89 posiciones. En los 36 s siguientes no volvió al DELL.
+- Con Y absoluta = 0 el cursor se queda en y = 1080: en absoluto tampoco se sale del Arzopa.
+- Consecuencia para macOS: para cambiar de monitor basta con cruzar el borde (movimiento relativo) y seguir en absoluto con las coordenadas del monitor nuevo. Es el principio de `switch_virtual_desktop_macos()`, que hoy solo cruza en horizontal y por el centro del borde; hay que cruzar por un punto del **tramo compartido** (aquí x = 448–1888).
+
+### Resultado: cruce hecho solo con el DeskHop
+
+Modo juego activado en el DELL, bajar al Arzopa, modo juego desactivado y seguir moviendo.
+
+- En relativo cruzó del DELL al Arzopa por el borde compartido (x ≈ 726). Al volver al absoluto **se quedó en el Arzopa** 45 s y lo cubrió entero, con error máximo de 0,03 puntos en 99 posiciones.
+- **Estrategia para macOS validada en el Mac 2**: relativo para cruzar el borde y absoluto dentro de cada monitor. Falta probarla con el cruce automático del firmware y en el Mac 1.
+
+### Efecto en el uso diario
+
+Con `Screen Count = 1` y sin modo juego, el cursor queda confinado en un monitor de cada ordenador: se puede saltar entre ordenadores, pero no al otro monitor del mismo. El usuario lo vio en los dos Macs (Arzopa en el Mac 2, pantalla integrada en el Mac 1), lo que apunta a que el Mac 1 se comporta igual (sin medir). Para salir: modo juego, trackpad u otro ratón.
+
+### Incidencias
+
+- Las primeras grabaciones salieron solo con eventos relativos porque *Gaming Mode Default ON* estaba marcado. Al desmarcarlo hay que reiniciar **las dos placas**: *Exit* solo reinicia una.
+- En la primera grabación el DeskHop mandaba círculos relativos de ~49 puntos cada 2 s, que este firmware no genera. Origen sin confirmar (posible *jiggler*).
+
+### Versión provisional: cruce vertical
+
+- Opción de CMake `DH_STACKED_MONITORS`, **desactivada por defecto**; sin ella el binario es idéntico al anterior. Disposición fija en `src/include/stacked.h` (DELL sobre Arzopa, salida A: `STACKED_OUTPUT`); lógica en `src/mouse.c`.
+- Cruce: borde en absoluto → 3 empujones relativos de 10 → absoluto en el monitor nuevo. Solo por el tramo compartido, conservando la X. Al otro ordenador solo se salta desde el DELL, y al volver siempre se entra por el DELL.
+- Los absolutos y los relativos van por endpoints USB distintos y su orden no está garantizado: la cola espera 5 ms al cambiar de modo (`STACKED_SETTLE_US`, valor por ajustar).
+- Si otro dispositivo mueve el cursor de monitor, se corrige al empujar contra el borde exterior.
+- La velocidad se escala para que sea igual en puntos en los dos monitores. `switch_lock` y el modo juego bloquean el cruce.
+- Limitaciones: el monitor actual solo lo conoce la placa que tiene el ratón; con un ratón en cada placa se desincronizaría.
+- La lógica es la de la placa del **ratón**; la espera de la cola, la de la placa del ordenador con los monitores apilados. Aquí son distintas (el ratón va en la placa del Mac 1), así que hay que actualizar las dos.
+- La versión sigue en 0.80 a propósito: con un número mayor, esta placa volvería a actualizar a la otra al intentar deshacer el cambio.
+- Probado con un simulador del comportamiento medido de macOS (no incluido en el repositorio).
+
+Compilar:
+```
+export PATH=$HOME/.local/arm-gnu-toolchain/Payload/bin:$PATH
+cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DDH_STACKED_MONITORS=ON && cmake --build build -j8
+```
+
+### Primera prueba en hardware: no cruza (salida equivocada)
+
+- Instalado en las dos placas. 14 contactos con los bordes superior e inferior del DELL y ningún empujón relativo; además, el salto entre ordenadores iba al revés.
+- Explicación: el **Mac 2 es la salida A** y el Mac 1 la B, al contrario que la tabla de la sesión 1. El papel A/B lo fija el circuito de cada placa (`board_autoprobe()`), no la configuración. Confirmado en la segunda prueba.
+- Los ajustes leídos de la placa eran los mismos de la tabla de la sesión 1 (A = Right, B = Left): no se perdieron al actualizar. Lo más probable es que el salto ya estuviera al revés y no se notara, porque el modo juego lo bloqueaba.
+- Corregido a A = Left, B = Right en las dos placas, enviando por USB los mismos mensajes que `config.htm` (verificado releyendo la placa del Mac 2; la otra no se puede releer desde aquí).
+- El teclado está en la placa del Mac 2 (serie `50443405B0CB331C`) y el ratón en la del Mac 1 (`5044340598C9A31C`).
+
+### Segunda prueba en hardware: funciona
+
+Con `STACKED_OUTPUT` = A y los lados corregidos, 40 s de uso:
+
+- **10 cruces verticales de 10** (5 bajadas y 5 subidas), conservando la X (diferencia ≤ 26 puntos, por el movimiento del ratón entre muestras). El cambio de monitor se ve en 9–12 ms.
+- 9 entradas desde el Mac 1, todas por el DELL. Pasan un instante por el centro del borde superior antes de colocarse.
+- Error máximo de 0,04 puntos en 68 posiciones. Ningún fallo con la espera de 5 ms.
+- Sin medir: arrastrar ventanas al cruzar y uso prolongado.

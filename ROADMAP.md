@@ -25,13 +25,16 @@ Se hará con **Claude Code en el Mac 2** (hay permisos de administrador). Proced
 `RECORD.md` (sesión 2). Con la configuración actual no hay que cambiar nada: las dos salidas
 tienen `Screen Count = 1`, así que ya mandan coordenadas absolutas sin el arreglo de macOS.
 
-- [ ] Preparar el Mac 2: clonar el repositorio, instalar Claude Code y, con Homebrew, `cmake` y el compilador ARM (`arm-none-eabi-gcc` con newlib) para compilar y flashear desde allí.
+- [x] Preparar el Mac 2: clonar el repositorio, instalar Claude Code y, con Homebrew, `cmake` y el compilador ARM (`arm-none-eabi-gcc` con newlib) para compilar y flashear desde allí.
 - [ ] Registrar la disposición de pantallas (`NSScreen`) y la posición del cursor (`NSEvent.mouseLocation`) en el Mac 2 y en el Mac 1 mientras se mueve el ratón por el DeskHop.
 
 Preguntas, en cada SO con dos o más monitores:
 
-- [ ] **macOS**: con `Screen Count = 1`, ¿el ratón absoluto llega a todos los monitores o solo al principal (el de la barra de menús)?
-- [ ] macOS: ¿el espacio 0–32767 cubre el rectángulo que engloba todos los monitores, en puntos?
+- [x] **macOS**: con `Screen Count = 1`, ¿el ratón absoluto llega a todos los monitores o solo al principal (el de la barra de menús)? → Solo al monitor donde está el cursor, sea o no el principal (Mac 2). Falta repetirlo en el Mac 1.
+- [x] macOS: ¿el espacio 0–32767 cubre el rectángulo que engloba todos los monitores, en puntos? → No: cubre solo un monitor, en puntos.
+- [x] macOS: con el cursor ya en otro monitor, ¿el absoluto pasa a referirse a ese monitor o devuelve el cursor al principal? → Pasa a referirse a ese monitor.
+- [x] macOS: cruce hecho por el propio DeskHop, con movimiento relativo y después absoluto. → Funciona (Mac 2, con el modo juego).
+- [ ] macOS: repetir las mediciones en el Mac 1 y probar allí `Screen Count = 2` (Samsung ↔ MacBook, cruce horizontal que el firmware actual ya contempla).
 - [ ] macOS: ¿se puede cambiar el monitor principal sin permisos de administrador y lo recuerda por combinación de monitores?
 - [ ] **Windows**: confirmar que el absoluto solo llega al principal (KB5003637) y si el arreglo de Windows usa píxeles físicos.
 - [ ] **Linux** (X11 y Wayland): confirmar que el absoluto cubre todo el escritorio y en qué unidades (lógicas con escala).
@@ -52,6 +55,7 @@ El resultado decide la estrategia de cruce por SO en la fase 3.
 
 ## Fase 3 · Lógica del ratón
 
+- [ ] Versión provisional del cruce vertical en macOS con disposición fija (`DH_STACKED_MONITORS`): funciona en el Mac 2 (10 cruces de 10). Falta uso prolongado y arrastrar ventanas.
 - [ ] Seguir la posición del cursor en coordenadas de la mesa (o del SO activo) en lugar de solo `pointer_x/y` + `screen_index`.
 - [ ] Detectar bordes en X **y en Y**; cruzar solo donde dos monitores comparten borde.
 - [ ] Calcular el punto de llegada: posición física → monitor destino → unidades del SO → absoluto 0–32767.
@@ -63,7 +67,7 @@ El resultado decide la estrategia de cruce por SO en la fase 3.
 ## Fase 4 · Interfaz web
 
 - [ ] Prototipo: ignorar los atajos de perfil si también se pulsa ⌘ u option (la captura ⌘ + control + shift + 4 de macOS los dispara).
-- [ ] Prototipo: el ejemplo tiene Output A = Mac 2 y B = Mac 1; en el dispositivo real es al revés (A = Mac 1 a la derecha, B = Mac 2 a la izquierda).
+- [x] Prototipo: el ejemplo tiene Output A = Mac 2 y B = Mac 1. Es correcto: en el dispositivo real también es así (ver `RECORD.md`, sesión 2).
 
 - [ ] Llevar el editor y `mini.js` a `webconfig/templates/` y generarlos con `render.py`.
 - [ ] `$hid` real: conectar, leer y guardar la disposición; leer la configuración actual al abrir.

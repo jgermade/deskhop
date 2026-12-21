@@ -16,6 +16,100 @@
 #define MACOS_SWITCH_MOVE_COUNT 5
 #define ACCEL_POINTS 7
 
+#ifdef DH_STACKED_MONITORS
+#include "stacked.h"
+
+/* Monitor the cursor is on, for the output with stacked monitors */
+static uint8_t stacked_monitor = STACKED_TOP;
+
+/* True if the cursor was already on the top/bottom border before the current movement */
+static bool stacked_on_border = false;
+
+/* Keep the same pointer speed (in OS points) on both monitors */
+static void stacked_scale_offset(device_t *state, int *offset_x, int *offset_y) {
+    const stacked_rect_t *ref = &stacked_layout[STACKED_TOP], *cur = &stacked_layout[stacked_monitor];
+
+    if (state->active_output != STACKED_OUTPUT || stacked_monitor == STACKED_TOP)
+        return;
+
+    *offset_x = *offset_x * ref->w / cur->w;
+    *offset_y = *offset_y * ref->h / cur->h;
+}
+
+/* Decide where we are going, 'horizontal' being the direction found by the regular check */
+static enum screen_pos_e stacked_direction(device_t *state, enum screen_pos_e horizontal, int offset_y) {
+    if (state->active_output != STACKED_OUTPUT)
+        return horizontal;
+
+    stacked_on_border = state->pointer_y == MIN_SCREEN_COORD || state->pointer_y == MAX_SCREEN_COORD;
+
+    /* Only the top monitor is next to the other computer */
+    if (horizontal != NONE && stacked_monitor == STACKED_TOP)
+        return horizontal;
+
+    if (state->pointer_y + offset_y < MIN_SCREEN_COORD)
+        return UP;
+
+    if (state->pointer_y + offset_y > MAX_SCREEN_COORD)
+        return DOWN;
+
+    return NONE;
+}
+
+/* Push the cursor over the border using relative movement */
+static void stacked_nudge(device_t *state, enum screen_pos_e direction) {
+    mouse_report_t nudge = {
+        .y    = (direction == UP) ? -STACKED_NUDGE_Y : STACKED_NUDGE_Y,
+        .mode = RELATIVE,
+        /* Buttons stay at 0, same as in switch_virtual_desktop_macos */
+    };
+
+    for (int i = 0; i < STACKED_NUDGE_COUNT; i++)
+        output_mouse_report(&nudge, state);
+}
+
+/* The absolute report that put us on the border has already been sent */
+static void stacked_cross(device_t *state, enum screen_pos_e direction) {
+    int target = (direction == UP) ? STACKED_TOP : STACKED_BOTTOM;
+    int16_t new_x;
+
+    /* Pushing against the outer border. If the cursor was moved by something else (trackpad,
+       gaming mode...) it might be on the other monitor, so this puts it where we think it is.
+       Once per contact is enough, repeating it on every movement would just add lag. */
+    if (target == stacked_monitor) {
+        if (!stacked_on_border)
+            stacked_nudge(state, direction);
+        return;
+    }
+
+    if (!stacked_map_x(stacked_monitor, target, state->pointer_x, &new_x))
+        return;
+
+    stacked_nudge(state, direction);
+
+    stacked_monitor  = target;
+    state->pointer_x = new_x;
+    state->pointer_y = (direction == UP) ? MAX_SCREEN_COORD : MIN_SCREEN_COORD;
+
+    mouse_report_t arrival = {
+        .x       = state->pointer_x,
+        .y       = state->pointer_y,
+        .mode    = ABSOLUTE,
+        .buttons = state->mouse_buttons,
+    };
+    output_mouse_report(&arrival, state);
+}
+
+/* Coming from the other computer we always land on the top monitor, wherever the cursor was */
+static void stacked_enter(device_t *state) {
+    mouse_report_t top_edge = {.x = MAX_SCREEN_COORD / 2, .y = MIN_SCREEN_COORD, .mode = ABSOLUTE};
+
+    output_mouse_report(&top_edge, state);
+    stacked_nudge(state, UP);
+    stacked_monitor = STACKED_TOP;
+}
+#endif
+
 uint16_t get_jump_threshold(output_t *output, enum screen_pos_e direction) {
     const uint16_t NO_JUMP_THRESHOLD = 0;
 
@@ -132,8 +226,16 @@ enum screen_pos_e update_mouse_position(device_t *state, mouse_values_t *values)
     int offset_x = round(values->move_x * acceleration_factor * (current->speed_x >> reduce_speed));
     int offset_y = round(values->move_y * acceleration_factor * (current->speed_y >> reduce_speed));
 
+#ifdef DH_STACKED_MONITORS
+    stacked_scale_offset(state, &offset_x, &offset_y);
+#endif
+
     /* Determine if our upcoming movement would stay within the screen */
     enum screen_pos_e switch_direction = is_screen_switch_needed(current, state->pointer_x, offset_x);
+
+#ifdef DH_STACKED_MONITORS
+    switch_direction = stacked_direction(state, switch_direction, offset_y);
+#endif
 
     /* Update movement */
     state->pointer_x = move_and_keep_on_screen(state->pointer_x, offset_x);
@@ -200,6 +302,11 @@ void switch_to_another_pc(
     set_active_output(state, output_to);
     state->pointer_x = (direction == LEFT) ? MAX_SCREEN_COORD : MIN_SCREEN_COORD;
     state->pointer_y = scale_y_coordinate(output->number, 1 - output->number, state);
+
+#ifdef DH_STACKED_MONITORS
+    if (output_to == STACKED_OUTPUT)
+        stacked_enter(state);
+#endif
 }
 
 void switch_virtual_desktop_macos(device_t *state, int direction) {
@@ -271,6 +378,13 @@ void do_screen_switch(device_t *state, int direction) {
     /* No switching allowed if explicitly disabled or in gaming mode */
     if (state->switch_lock || state->gaming_mode)
         return;
+
+#ifdef DH_STACKED_MONITORS
+    if (direction == UP || direction == DOWN) {
+        stacked_cross(state, direction);
+        return;
+    }
+#endif
 
     /* We want to jump in the direction of the other computer */
     if (output->pos != direction) {
@@ -404,6 +518,16 @@ void process_mouse_queue_task(device_t *state) {
     if (!tud_hid_n_ready(ITF_NUM_HID))
         return;
 
+#ifdef DH_STACKED_MONITORS
+    static uint8_t last_mode      = ABSOLUTE;
+    static uint32_t last_sent     = 0;
+
+    /* Before changing modes, wait for the host to take the previous report and settle */
+    if (report.mode != last_mode
+        && (!tud_hid_n_ready(ITF_NUM_HID_REL_M) || time_us_32() - last_sent < STACKED_SETTLE_US))
+        return;
+#endif
+
     /* If the interface is configured as a keyboard in boot protocol, discard mouse data. */
     if (report.mode == ABSOLUTE && tud_hid_n_get_protocol(ITF_NUM_HID) == HID_PROTOCOL_BOOT) {
         queue_try_remove(&state->mouse_queue, &report);
@@ -415,8 +539,14 @@ void process_mouse_queue_task(device_t *state) {
         = tud_mouse_report(report.mode, report.buttons, report.x, report.y, report.wheel, report.pan);
 
     /* ... then we can remove it from the queue */
-    if (succeeded)
+    if (succeeded) {
         queue_try_remove(&state->mouse_queue, &report);
+
+#ifdef DH_STACKED_MONITORS
+        last_mode = report.mode;
+        last_sent = time_us_32();
+#endif
+    }
 }
 
 void queue_mouse_report(mouse_report_t *report, device_t *state) {
