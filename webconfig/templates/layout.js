@@ -179,7 +179,7 @@ async function readLayout() {
     if (stored && stored.length) drafts[p] = stored;
     else profilesStored &= ~(1 << p);
   }
-  el('profiles').hidden = isOld;
+  for (const id of ['profiles', 'profileTip', 'profileUse', 'profilesHint']) el(id).hidden = isOld;
   profile = -1;
   openProfile(profileInUse);
 }
@@ -193,12 +193,7 @@ function openProfile(p) {
   selected = null;
   displays = drafts[p] || (from >= 0 && profilesStored ? displays.map(d => ({ ...d, fixed: d.fixed && [...d.fixed] })) : layoutFromOutputs());
 
-  if (isStored(p)) showStatus('layoutStatus', p === profileInUse ? 'In use.' : `Not in use now: press ${profileKeys(p)}.`);
-  else if (profilesStored) showStatus('layoutStatus', 'Not saved yet.');
-  else showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings in Outputs.');
-
-  if (from >= 0 && !drafts[p] && profilesStored)
-    showStatus('layoutStatus', `New: this is a copy of profile ${from + 1}. Change what is different and save.`);
+  showStatus('layoutStatus', '');
   renderLayout();
 }
 
@@ -220,7 +215,7 @@ function handleProfileReport(data) {
   if (data[2] !== packetType.profileMsg) return false;
 
   [, , , profileInUse, profilesStored] = data;
-  showStatus('layoutStatus', profile === profileInUse ? 'In use.' : `Profile ${profileInUse + 1} is in use now.`);
+  showStatus('layoutStatus', `Profile ${profileInUse + 1} is in use now.`);
   renderProfiles();
   return true;
 }
@@ -233,10 +228,12 @@ function renderProfiles() {
     const p = Number(button.dataset.profile);
     button.setAttribute('aria-pressed', p === profile);
     button.classList.toggle('is-stored', isStored(p));
-    button.querySelector('small').textContent = isStored(p) ? p === profileInUse ? 'in use' : '' : 'empty';
-    button.title = profileKeys(p);
+    button.classList.toggle('is-in-use', isStored(p) && p === profileInUse);
+    button.title = isStored(p) ? p === profileInUse ? 'In use' : 'Saved' : 'Empty';
+    button.setAttribute('aria-label', `Profile ${p + 1}, ${button.title.toLowerCase()}`);
   }
-  el('profileUse').hidden = profile === profileInUse || !isStored(profile);
+  el('profileUse').disabled = profile === profileInUse || !isStored(profile);
+  el('profileKey').textContent = profile + 1;
   el('layoutReset').textContent = profilesStored & ~(1 << profile) ? 'Delete profile…' : 'Reset layout…';
   el('layoutReset').disabled = profilesStored > 0 && !isStored(profile);
 }

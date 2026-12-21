@@ -129,8 +129,10 @@ function showDevice() {
     outputNames[here] = deviceValues[85] ? 'keyboard' : 'mouse';
     outputNames[1 - here] = deviceValues[85] ? 'mouse' : 'keyboard';
   }
-  el('deviceName').textContent = isConnected ? outputNames[here] : 'Config';
-  document.title = `DeskHopper ${el('deviceName').textContent}`;
+  const name = isConnected ? outputNames[here] : '';
+  el('deviceName').className = name && `is-${name}`;
+  el('deviceName').title = name && `Connected to the board with the ${name}`;
+  document.title = `DeskHopper ${name || 'Config'}`;
   document.querySelectorAll('[data-output]').forEach(e => { e.textContent = outName(e.dataset.output); });
 
   const columns = document.querySelectorAll('.column');
@@ -146,7 +148,9 @@ function showDevice() {
 
   const version = deviceValues[78];
   showNotice(isConnected && version && version !== PAGE_VERSION
-    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. The page on the DESKHOPPER drive always matches the board.` : '');
+    ? `This board has ${versionName(version)} and this page is for ${versionName(PAGE_VERSION)}, some settings may not work. ${location.protocol !== 'file:' && version > PAGE_VERSION
+      ? 'Reload the page to get the latest one.' : 'The page on the DESKHOPPER drive always matches the board.'}` : '');
+  showUpdate();
 }
 
 /* Explain the consequences and call 'action' if the user agrees */
@@ -235,10 +239,14 @@ async function disconnect() {
 
 addEventListener('pagehide', () => { if (!inConfigMode()) sendReport(packetType.accessMsg, [0]); });
 
+let closedNotice;
+
 function showNotice(text) {
-  el('notice').textContent = text;
-  el('notice').hidden = !text;
+  el('noticeText').textContent = text;
+  el('notice').hidden = !text || text === closedNotice;
 }
+el('noticeClose').addEventListener('click', () => { closedNotice = el('noticeText').textContent; el('notice').hidden = true; });
+document.querySelectorAll('.save-bar [role=status]').forEach(status => status.addEventListener('click', () => { status.textContent = ''; }));
 
 /* Unplugged, or out of config mode */
 navigator.hid?.addEventListener?.('disconnect', event => { if (event.device === device) forgetDevice(); });
@@ -337,7 +345,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleAccessReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);
@@ -377,8 +385,13 @@ async function speedChangedHandler(element) {
 }
 
 /* Its other settings only make sense when it's enabled */
-document.querySelectorAll('.screensaver-mode select').forEach(select => select.addEventListener('input', () =>
-  select.closest('.output').classList.toggle('has-screensaver', Number(select.value) > 0)));
+function showScreensaver(select) {
+  select.closest('.output').querySelectorAll('.only-with-screensaver').forEach(field => { field.inert = !Number(select.value); });
+}
+document.querySelectorAll('.screensaver-mode select').forEach(select => {
+  select.addEventListener('input', () => showScreensaver(select));
+  showScreensaver(select);
+});
 
 async function saveHandler(statusId) {
   const elements = document.querySelectorAll('.api');

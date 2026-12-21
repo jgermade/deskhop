@@ -114,9 +114,11 @@ Diseño en `RECORD.md`.
 - [x] Renombrado a **DeskHopper** en `github.com/jgermade/deskhopper` (público). La licencia GPL-3.0 obliga a mantenerla, conservar los avisos de autoría y publicar el código. El VID/PID 0x1209:0xC000 es del proyecto original.
 - [x] `tests/`: todas las pruebas en el repositorio (`tests/run.sh`).
 - [x] `build.yml` (main y PR): pruebas y firmware. `release.yml` (manual, mayor/menor/revisión): sube la versión, prueba, compila, etiqueta, crea la release con el `.uf2` y publica la landing.
-- [ ] Primera ejecución de los dos en GitHub.
-- [ ] Botón «Check for updates» en la pestaña Device. Comprobado: `api.github.com` y `raw.githubusercontent.com` permiten leer desde la página (CORS); los adjuntos de una versión, no, así que cada release deja el firmware en GitHub Pages, que sí lo permite: `firmware/latest.json` y `firmware/deskhopper.uf2`.
+- [x] Primera ejecución de los dos en GitHub.
+- [x] Botón «Check for updates» en la pestaña Device. Comprobado: `api.github.com` y `raw.githubusercontent.com` permiten leer desde la página (CORS); los adjuntos de una versión, no, así que cada release deja el firmware en GitHub Pages, que sí lo permite: `firmware/latest.json` y `firmware/deskhopper.uf2`.
   - Descargar, comprobar la suma, enviarlo por WebHID a la zona de reserva (`FW_STAGING`, 256 KB, hoy sin uso), comprobarlo otra vez y copiarlo. La otra placa se actualiza por el cable.
+- [x] Probar en hardware la actualización desde la página: de la 0.84.2 a la 0.84.3 de prueba (21-12-2026).
+- [ ] Firmar el firmware, para que la placa solo acepte el publicado. Hoy comprueba que esté entero y sea más nuevo, no quién lo ha hecho.
 
 ## Configurar sin modo configuración (pedido el 21-12-2026)
 
@@ -128,8 +130,13 @@ Diseño en `RECORD.md`.
 
 - [x] Hasta 4 disposiciones guardadas en las dos placas, con atajo y selector en la página.
 - [ ] Probar en hardware con el switch HDMI: dónde deja macOS el cursor al ganar o perder el DELL.
-- [ ] Cambio automático sin depender de la página (lo descarta el usuario): un programa pequeño en el Mac keyboard, un cable desde el switch, o que la placa mande sobre el switch por infrarrojos. Falta saber si el Mac deja de ver el DELL al cambiar.
+- [ ] Cambio automático sin depender de la página (lo descarta el usuario): un programa pequeño en el Mac keyboard, un cable desde el switch, o que la placa mande sobre el switch por infrarrojos. Comprobado en el Mac keyboard: deja de ver el DELL al cambiar el switch.
 - [ ] Color del teclado (Ducky One 2 SF) según el ordenador o el perfil: sin protocolo conocido, ver `RECORD.md`.
+
+## Inercia en el scroll (pedido el 21-12-2026)
+
+- [ ] Versión de prueba, después de la 0.85.0: tras un impulso rápido de la rueda, la placa sigue mandando pasos cada vez más espaciados. Se frena al girar al revés, hacer clic o cambiar de ordenador. Opción en Mouse, apagada de serie.
+- [ ] Ver cómo se lleva con el suavizado de macOS: los pasos son enteros, y los finos (*Resolution Multiplier*) no van bien ahí según Ploopy.
 
 ## Fase 5 · Documentación
 

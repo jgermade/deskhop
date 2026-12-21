@@ -103,7 +103,7 @@ static void write_block(device_t *state, const uint8_t *address, const void *blo
 
 void save_config(device_t *state) {
     /* The page buffer is in use, and half of a new firmware is worse than an old setting */
-    if (state->fw.upgrade_in_progress)
+    if (is_flash_busy(state))
         return;
 
     uint8_t *raw_config = (uint8_t *)&state->config;
@@ -188,9 +188,14 @@ void request_byte(device_t *state, uint32_t address) {
     queue_try_add(&global_state.uart_tx_queue, &packet);
 }
 
+/* Is a new firmware being written? Nothing else can use the flash until it's done. */
+bool is_flash_busy(device_t *state) {
+    return state->fw.upgrade_in_progress || is_updating(state);
+}
+
 /* Is either board copying the firmware of the other one? Rebooting now would leave it with half of each. */
 bool is_copying_firmware(device_t *state) {
-    return state->fw.upgrade_in_progress
+    return is_flash_busy(state)
            || (state->fw_served_at && time_us_32() - state->fw_served_at < FW_COPY_TIMEOUT_US);
 }
 
@@ -245,6 +250,8 @@ bool validate_packet(const uart_packet_t *packet) {
         SAVE_BLOCK_MSG,
         CAPTURE_MSG,
         PROFILE_MSG,
+        UPDATE_MSG,
+        UPDATE_DATA_MSG,
     };
     uint8_t packet_type = packet->type;
 

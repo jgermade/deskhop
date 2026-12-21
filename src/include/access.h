@@ -17,5 +17,6 @@
 bool is_config_open(device_t *);
 bool check_access(device_t *, const uart_packet_t *);
 void close_access(device_t *);
+bool is_confirmed(device_t *);
 void access_task(device_t *);
 void handle_access_msg(uart_packet_t *, device_t *);

@@ -38,6 +38,7 @@ static void use_profile(device_t *state, bool start_over) {
     __dmb();
     memcpy(&state->layout, layout, sizeof(layout_t));
     memcpy(state->current_monitor, monitors, sizeof(monitors));
+    state->monitor_known = 0;
     __dmb();
     state->layout_active = is_stored(state, state->config.profile);
 }

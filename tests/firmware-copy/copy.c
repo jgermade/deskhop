@@ -99,6 +99,9 @@ static void send_value(uint8_t v, enum packet_type_e t) {
     queue_packet(&v, t, 1);
 }
 static void toggle_led(void) {}
+static bool is_updating(device_t *s) {
+    return false;
+}
 static void release_all_keys(device_t *s) {}
 static uint32_t crc32_iter(uint32_t c, uint8_t b) {
     c ^= b;

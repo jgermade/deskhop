@@ -20,6 +20,7 @@
  uint32_t calculate_firmware_crc32(void);
  void     reboot(void);
  void     write_flash_page(uint32_t, uint8_t *);
+ bool     is_flash_busy(device_t *);
  bool     is_copying_firmware(device_t *);
 
 /* Ask again for a byte that did not arrive, and start over if the other board went away */

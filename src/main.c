@@ -31,6 +31,7 @@ int main(void) {
         [4] = {.exec = &process_hid_queue_task,   .frequency = _HZ(1000)},   // | Check if there are any packets to send over vendor link
         [5] = {.exec = &process_uart_tx_task,     .frequency = _TOP()},      // | Check if there are any packets to send over UART
         [6] = {.exec = &access_task,              .frequency = _HZ(100)},    // | Let the config page in, or out if it's no longer used
+        [7] = {.exec = &update_task,              .frequency = _HZ(100)},    // | Install the firmware sent by the config page
     };                                                                       // `----- then go back and repeat forever
     const int NUM_TASKS = ARRAY_SIZE(tasks_core0);
 

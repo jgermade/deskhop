@@ -44,6 +44,8 @@ enum packet_type_e {
     CONFIG_MODE_MSG      = 31,
     ACCESS_MSG           = 32, // Config page: 1 = asks for permission, 0 = leaves. We answer the same way
     PROFILE_MSG          = 33, // Use that layout profile. The config page gets it back, and a bitmask of all
+    UPDATE_MSG           = 34, // Firmware from the config page, see below
+    UPDATE_DATA_MSG      = 35, // The next 8 bytes of it
 };
 
 typedef enum {
@@ -87,6 +89,31 @@ enum block_status_e {
     BLOCK_BAD_CHECKSUM = 3,
     BLOCK_BAD_CONTENTS = 4,
     BLOCK_BUSY         = 5, // Copying firmware, the flash can't be used for anything else
+};
+
+/*==============================================================================
+ *  Firmware updates from the config page, only to the board it's connected to
+ *
+ *  UPDATE:       data[0] = command. The answer has a status there, and the bytes received in data[4..7].
+ *  UPDATE_DATA:  data[0..7] = contents, in order. Answered every 4 kB.
+ *==============================================================================*/
+
+enum update_command_e {
+    UPDATE_CANCEL     = 0,
+    UPDATE_START      = 1,
+    UPDATE_BLANK_PAGE = 2, // The next 256 bytes are zeros
+    UPDATE_FINISH     = 3,
+};
+
+enum update_status_e {
+    UPDATE_IDLE         = 0,
+    UPDATE_RECEIVING    = 1,
+    UPDATE_READY        = 2, // Waiting for both Shift keys
+    UPDATE_INSTALLING   = 3, // It will restart
+    UPDATE_BUSY         = 4, // Copying from or to the other board
+    UPDATE_BAD_CONTENTS = 5,
+    UPDATE_NOT_NEWER    = 6,
+    UPDATE_DISABLED     = 7, // See DISABLE_FW_UPGRADE
 };
 
 /*==============================================================================

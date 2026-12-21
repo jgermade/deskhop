@@ -21,7 +21,7 @@ typedef struct {
         uint8_t profile;
     } config;
     layout_t profiles[LAYOUT_PROFILES], layout;
-    uint8_t profiles_stored, current_monitor[NUM_SCREENS];
+    uint8_t profiles_stored, current_monitor[NUM_SCREENS], monitor_known;
     volatile bool layout_active;
 } device_t;
 extern layout_t flash[LAYOUT_PROFILES];

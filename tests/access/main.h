@@ -34,3 +34,11 @@ void reset_config_timer(device_t *);
 void send_value(uint8_t, enum packet_type_e);
 void combine_kbd_states(device_t *, hid_keyboard_report_t *);
 #include "access.h"
+extern bool updating;
+extern int update_cancels;
+static inline bool is_updating(device_t *s) {
+    return updating;
+}
+static inline void cancel_update(device_t *s) {
+    update_cancels++;
+}

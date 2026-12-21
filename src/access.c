@@ -41,6 +41,7 @@ static void open_access(device_t *state) {
 
 void close_access(device_t *state) {
     state->access.waiting = false;
+    cancel_update(state);
 
     if (!state->access.open)
         return;
@@ -58,7 +59,8 @@ void close_access(device_t *state) {
 
 /* The page on the other computer was closed without saving */
 void handle_access_msg(uart_packet_t *packet, device_t *state) {
-    load_config(state);
+    if (!is_updating(state))
+        load_config(state);
 }
 
 /* Everything our computer sends goes through here first. Returns true if it can be processed. */
@@ -116,6 +118,21 @@ static bool is_confirming(device_t *state) {
     return report.modifier == ACCESS_KEYS;
 }
 
+/* Have they been held for long enough? */
+bool is_confirmed(device_t *state) {
+    if (!is_confirming(state)) {
+        state->access.held = false;
+        return false;
+    }
+
+    if (!state->access.held) {
+        state->access.held       = true;
+        state->access.held_since = time_us_32();
+    }
+
+    return time_us_32() - state->access.held_since >= ACCESS_HOLD_US;
+}
+
 void access_task(device_t *state) {
     const uint32_t now = time_us_32();
 
@@ -130,16 +147,6 @@ void access_task(device_t *state) {
         return;
     }
 
-    if (!is_confirming(state)) {
-        state->access.held = false;
-        return;
-    }
-
-    if (!state->access.held) {
-        state->access.held       = true;
-        state->access.held_since = now;
-    }
-
-    if (now - state->access.held_since >= ACCESS_HOLD_US)
+    if (is_confirmed(state))
         open_access(state);
 }

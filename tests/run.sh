@@ -21,6 +21,8 @@ access() {
         && $CC $FLAGS -Itests/access -I"$OUT/access.inc" -Isrc/include tests/access/access.c src/access.c -o "$OUT/access" && "$OUT/access"
 }
 
+update() { $CC $FLAGS -Itests/update -Isrc/include tests/update/update.c src/update.c -o "$OUT/update" && "$OUT/update"; }
+
 copy() {
     mkdir "$OUT/include" && python3 tests/firmware-copy/extract.py > "$OUT/include/fw.inc" \
         && $CC -O2 -w -I"$OUT/include" tests/firmware-copy/copy.c -o "$OUT/copy" && "$OUT/copy"
@@ -35,7 +37,7 @@ page() {
         && "$OUT/check_keymap" "$OUT/keymap.bin"
 }
 
-TESTS=("${@:-remap swap layout profiles access copy page}")
+TESTS=("${@:-remap swap layout profiles access update copy page}")
 read -ra TESTS <<< "${TESTS[*]}"
 
 pids=()

@@ -21,6 +21,9 @@ static monitor_t real[8];
 static int rn;
 static double cx[2], cy[2];
 static int sent;
+/* Donde ha estado el cursor de cada ordenador, para ver los saltos */
+static double trail[2][64][2];
+static int trails[2];
 static int at(int o, double x, double y) {
     for (int i = 0; i < rn; i++) {
         monitor_t *m = &real[i];
@@ -48,6 +51,10 @@ static void host(int o, const mouse_report_t *r) {
         }
         cx[o] = nx;
         cy[o] = ny;
+    }
+    if (trails[o] < 64) {
+        trail[o][trails[o]][0] = cx[o];
+        trail[o][trails[o]++][1] = cy[o];
     }
 }
 void queue_packet(const uint8_t *d, int t, int n) {
@@ -158,6 +165,20 @@ static void start(layout_t *l) {
         cy[o] = real[k].os_y + real[k].os_h / 2.;
     }
     S->pointer_x = S->pointer_y = 16384;
+}
+/* El mismo escritorio con el DELL en el otro ordenador, que solo se toca con el Arzopa */
+static layout_t switched(void) {
+    layout_t l = {
+        .count = 4,
+        .monitors = {
+            {0, 0, 527, 296, -3968, -98, 1920, 1080, 1, MONITOR_FLAG_FIXED, "DELL"},
+            {172, 296, 296, 197, 0, 0, 1440, 960, 0, MONITOR_FLAG_MAIN, "Arzopa"},
+            {527, -53, 620, 349, -2048, -98, 2048, 1152, 1, MONITOR_FLAG_FIXED, "Samsung"},
+            {1147, 100, 302, 196, 0, 0, 1512, 982, 1, MONITOR_FLAG_MAIN, "MacBook"},
+        },
+    };
+    seal(&l);
+    return l;
 }
 /* cursor real == lo que cree el firmware, en la salida activa */
 static int synced(double tol) {
@@ -314,8 +335,9 @@ int main(void) {
     cx[0] = 1000;
     cy[0] = 1600;
     mv(-3000, 0, 0);
-    mv(1, 0, 0);
-    CK("DELL", "volver con el cursor del Mac 2 movido al Arzopa");
+    mv(0, -3000, 0);
+    mv(0, 20, 0);
+    CK("DELL", "volver con el cursor del Mac 2 movido al Arzopa, se corrige empujando arriba");
     cx[0] = 1000;
     cy[0] = 1600;
     mv(0, -3000, 0);
@@ -342,6 +364,34 @@ int main(void) {
     S->config.jump_threshold = 3000;
     mv(4000, 0, 0);
     CK("DELL", "jump_threshold alto, despacio no salta");
+    /* Subir del Arzopa al DELL, que es del otro ordenador: sin pasar por ningun otro sitio */
+    layout_t w = switched();
+    printf("validate=%d\n", layout_validate(&w));
+    start(&w);
+    S->active_output = 0;
+    mv(0, -1500, 0);
+    CK("DELL", "perfil 2: subir del Arzopa, la primera vez");
+    for (int i = 0; i < 3; i++) {
+        mv(0, 2500, 0);
+        CK("Arzopa", "perfil 2: bajar del DELL");
+        trails[1] = 0;
+        while (!S->active_output)
+            step(0, -20, 0);
+        int stray = 0;
+        for (int j = 0; j < trails[1]; j++)
+            stray += fabs(trail[1][j][0] - cx[1]) > 1 || fabs(trail[1][j][1] - cy[1]) > 1;
+        printf("%s perfil 2: al entrar en el DELL va directo, %d posiciones de mas\n", stray ? "FALLA" : "ok   ", stray);
+        fails += stray > 0;
+        CK("DELL", "perfil 2: entra por abajo");
+    }
+    /* Si el trackpad lo ha llevado al monitor de al lado, se corrige empujando hacia fuera */
+    mv(0, 2500, 0);
+    cx[1] = -1000;
+    cy[1] = 300;
+    mv(0, -1500, 0);
+    mv(-4000, 0, 0);
+    mv(20, 0, 0);
+    CK("DELL", "perfil 2: trackpad al Samsung, se corrige empujando a la izquierda");
     /* disposicion real distinta de la declarada: Arzopa 20 pt desplazado */
     start(&u);
     real[1].os_x += 20;

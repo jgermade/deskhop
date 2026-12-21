@@ -72,10 +72,12 @@ try {
   await cmd('Page.addScriptToEvaluateOnNewDocument', {source: fs.readFileSync(path.join(HERE, 'mock.js'), 'utf8')});
   await cmd('Page.navigate', {url: page});
   await sleep(1500);
+  // FONT: con otra letra los textos ocupan otro ancho
+  if (process.env.FONT) await ev(`document.body.style.fontFamily=${JSON.stringify(process.env.FONT)}`);
   ck(await ev(`!!document.getElementById('desk')`), 'la pagina comprimida se abre');
   ck(await ev(
-         `el('deviceName').textContent+'|'+el('connection').textContent+'|'+document.querySelector('[data-output="0"]').textContent`) ===
-         'Config|Not connected|Output A',
+         `document.title+'|'+el('connection').textContent+'|'+document.querySelector('[data-output="0"]').textContent`) ===
+         'DeskHopper Config|Not connected|Output A',
      'cabecera sin conectar');
   await shot('0-sin-conectar');
   await ev(`el('connectButton').click()`);
@@ -86,13 +88,14 @@ try {
          `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
          'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
      'cabecera conectada: ' + await ev(`document.title`));
+  ck(await ev(`document.querySelector('.icon-keyboard').getBoundingClientRect().width>0&&!document.querySelector('.icon-mouse').getBoundingClientRect().width&&el('deviceName').title.endsWith('keyboard')`), 'icono del teclado');
   ck(await ev(`document.querySelector('[data-fw-ver]').value`) === VERSION,
      'version: ' + await ev(`document.querySelector('[data-fw-ver]').value`));
   await shot('1-inicio');
   ck(await ev(`tabs.map(t=>t.textContent).join()+'|'+(el('panelOutputs').offsetHeight>0)+'|'+el('panelLayouts').offsetHeight`) === 'Outputs,Layouts,Remaps,Device|true|0', 'empieza en Outputs');
   await ev(`el('tabLayouts').click()`);
   const vis = async () => await ev(
-      `(()=>{const t=tabs.find(t=>t.getAttribute('aria-selected')==='true');selectTab(el('tabOutputs'));const v=[11,17,14,15,12,16,18,19,20,21,22].filter(k=>document.querySelector('[data-key="'+k+'"]').closest('.field').offsetHeight>0).join();selectTab(t);return v})()`);
+      `(()=>{const t=tabs.find(t=>t.getAttribute('aria-selected')==='true');selectTab(el('tabOutputs'));const v=[11,17,14,15,12,16,18,19,20,21,22].filter(k=>document.querySelector('[data-key="'+k+'"]').closest('.field:not([inert])')?.offsetHeight>0).join();selectTab(t);return v})()`);
   ck(await vis() === '11,17,14,15,12,16,18,19', 'sin disposicion se ven todas menos el salvapantallas: ' + await vis());
   // escritorio del usuario
   await ev(
@@ -177,15 +180,46 @@ try {
 
   // perfiles
   {
-    const prof = () => ev(`[...document.querySelectorAll('[data-profile]')].map(b=>(b.getAttribute('aria-pressed')==='true'?'*':'')+b.innerText.replace(/\\s+/g,' ').trim()).join('|')`);
+    const prof = () => ev(`[...document.querySelectorAll('[data-profile]')].map(b=>(b.getAttribute('aria-pressed')==='true'?'*':'')+b.getAttribute('aria-label').slice(8)).join('|')`);
     const go = p => ev(`document.querySelector('[data-profile="${p - 1}"]').click()`), st = () => ev(`el('layoutStatus').textContent`);
     const names = () => ev(`displays.map(d=>d.name+d.out).join()`);
     await ev(`selected=null;displays.forEach(d=>d.fixed=null);displays[0].name='Uno';saveLayout(displays)`);
-    ck(await prof() === '*Profile 1 in use|Profile 2 empty|Profile 3 empty|Profile 4 empty', 'perfiles: ' + await prof());
+    ck(await prof() === '*1, in use|2, empty|3, empty|4, empty', 'perfiles: ' + await prof());
     const one = await names();
+    // nada se mueve: posicion de todo lo que se ve en la barra y en la tarjeta
+    const where = (panel, extra = '') => ev(`JSON.stringify([...document.querySelectorAll('.top button:not([hidden]),.top h1,#connection,${panel} button,${panel} h2,${panel} h3,${panel} kbd,${panel} #desk,${panel} input,${panel} select,${panel} progress${extra}')].filter(e=>e.offsetHeight||e.id==='desk').map(e=>{const r=e.getBoundingClientRect();return [e.id||e.textContent.trim().slice(0,12)||e.name,r.x,r.y,r.width].map(v=>typeof v==='number'?Math.round(v):v).join(' ')}))`);
+    const moved = (a, b) => { const x = JSON.parse(a).map(v => v), y = JSON.parse(b), cut = v => v.replace(/^\D*/, ''); return x.length !== y.length ? `${x.length} -> ${y.length}` : x.filter((v, i) => v.slice(-14) !== y[i].slice(-14)).join(' | '); };
+    await ev(`tabs.forEach(t=>t.getAttribute('aria-selected')==='true'||0);selectTab(el('tabLayouts'));showStatus('layoutStatus','');scrollTo(0,0)`);
+    const before = await where('#panelLayouts');
+    const still = async w => { const m = moved(before, await where('#panelLayouts')); ck(!m, `no se mueve nada ${w}${m && ': ' + m}`); };
+    await go(3);
+    await still('al cambiar de perfil');
+    await ev(`showStatus('layoutStatus','Un mensaje largo. '.repeat(12),true)`);
+    await still('con un mensaje largo');
+    ck(await ev(`(()=>{const r=el('layoutStatus').getBoundingClientRect();return r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})()`), 'y el mensaje se ve entero');
+    await ev(`el('layoutStatus').click()`);
+    ck(await st() === '', 'se quita con un clic');
+    await ev(`showNotice('Aviso')`);
+    await still('con un aviso');
+    await ev(`el('noticeClose').click();showNotice('Aviso')`);
+    ck(await ev(`el('notice').hidden`), 'el aviso cerrado no vuelve');
+    await ev(`showNotice('');displays[0].x+=900;renderLayout()`);
+    ck(await ev(`el('layoutWarnings').children.length>0`), 'al separar un monitor avisa');
+    await still('con avisos en el dibujo');
+    {
+      const r = await cmd('Page.captureScreenshot', {format: 'png'});
+      png('17-avisos', r);
+    }
+    await ev(`displays[0].x-=900;renderLayout()`);
+    await go(1);
+    await ev(`selectTab(el('tabOutputs'))`);
+    const outputs = await where('#panelOutputs');
+    await ev(`document.querySelectorAll('.screensaver-mode select').forEach(s=>{s.value=s.value==='0'?1:0;s.dispatchEvent(new Event('input',{bubbles:true}))})`);
+    ck(!moved(outputs, await where('#panelOutputs')), 'no se mueve nada con el salvapantallas');
+    await ev(`document.querySelectorAll('.screensaver-mode select').forEach(s=>{s.value=s.getAttribute('fetched-value');s.dispatchEvent(new Event('input',{bubbles:true}))});selectTab(el('tabLayouts'))`);
     await go(2);
-    ck(await names() === one && (await st()).startsWith('New: this is a copy of profile 1'), 'uno vacio empieza como copia: ' + await st());
-    ck(await ev(`el('layoutReset').disabled&&el('profileUse').hidden`), 'nada que borrar ni que usar todavia');
+    ck(await names() === one, 'uno vacio empieza como copia');
+    ck(await ev(`el('layoutReset').disabled&&el('profileUse').disabled`), 'nada que borrar ni que usar todavia');
     await ev(`displays[0].name='Dos';renderLayout()`);
     await go(1);
     ck(await names() === one, 'cambiar el 2 no toca el 1');
@@ -198,10 +232,10 @@ try {
     await shot('13-perfiles');
     await ev(`el('profileUse').click()`);
     await sleep(60);
-    ck(await prof() === 'Profile 1|*Profile 2 in use|Profile 3 empty|Profile 4 empty' && await st() === 'In use.', 'usarlo desde la pagina: ' + await prof());
+    ck(await prof() === '1, saved|*2, in use|3, empty|4, empty', 'usarlo desde la pagina: ' + await prof());
     await ev(`__use(0)`);
     await sleep(60);
-    ck((await prof()).startsWith('Profile 1 in use|*Profile 2') && await st() === 'Profile 1 is in use now.', 'el atajo se ve en la pagina');
+    ck((await prof()).startsWith('1, in use|*2, saved') && await st() === 'Profile 1 is in use now.', 'el atajo se ve en la pagina');
     await ev(`readHandler()`);
     ck(await names() === one, 'al leer abre el que se usa');
     await go(2);
@@ -430,7 +464,7 @@ try {
      'al desconectarse lo indica');
 
   // sin modo configuracion: hay que dar permiso con el teclado
-  const open = () => ev(`el('accessDialog').open`), shown = () => ev(`el('notice').offsetHeight>0?el('notice').textContent:''`);
+  const open = () => ev(`el('accessDialog').open`), shown = () => ev(`el('notice').offsetHeight>0?el('noticeText').textContent:''`);
   ck(await shown() === '', 'sin avisos con la misma version');
   await ev(`__none=true;connectHandler()`);
   ck((await shown()).includes('Left Ctrl + Right Shift + C + O'), 'lista vacia: explica el modo configuracion');
@@ -474,6 +508,64 @@ try {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('12-version', r);
   }
+  // actualizar el firmware
+  await ev(`__vals[78]=PAGE_VERSION;readHandler()`);
+  await ev(`el('tabDevice').click()`);
+  const st = () => ev(`el('updateStatus').textContent`), seen = i => ev(`el('${i}').offsetHeight>0`);
+  const until = async (x, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end && !await ev(x);) await sleep(50); return ev(x); };
+  const tap = i => ev(`document.querySelector('[data-handler="${i}"]').click()`);
+  const install = async () => { await tap('updateHandler'); await ev(`el('confirmYes').click()`); await sleep(50); };
+  await tap('updateHandler');
+  await sleep(50);
+  ck((await st()).startsWith('Could not reach GitHub') && !await ev(`canInstall`), 'sin conexion lo dice: ' + await st());
+  const device = () => ev(`JSON.stringify([...document.querySelectorAll('#panelDevice button,#panelDevice input,#panelDevice .card')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round).join()}))`);
+  const rest = await device();
+  await ev(`__publish('9.9.9',PAGE_VERSION)`);
+  await tap('updateHandler');
+  await sleep(50);
+  ck(await st() === 'This is the latest version.' && !await ev(`canInstall`), 'al dia');
+  await ev(`__publish('0.1.0',200)`);
+  await tap('updateHandler');
+  await sleep(50);
+  ck((await st()).includes('ahead of the last release') && !await ev(`canInstall`), 'la placa va por delante');
+  ck(await ev(`versionName(UPDATES_SINCE)`) === 'v0.84.2', 'se puede actualizar desde la 0.84.2');
+  await ev(`__vals[78]=UPDATES_SINCE-1;readHandler()`);
+  await ev(`__publish('0.98.7',19970)`);
+  await tap('updateHandler');
+  await sleep(50);
+  ck(await seen('updateManual') && !await ev(`canInstall`) && (await ev(`el('updateFile').href`)).endsWith('/firmware/deskhopper.uf2'), 'una placa antigua: a mano');
+  await ev(`__vals[78]=PAGE_VERSION+UPDATES_SINCE;readHandler()`);
+  await tap('updateHandler');
+  await sleep(50);
+  ck(await st() === 'v0.98.7 is available.' && await ev(`el('updateButton').textContent`) === 'Install v0.98.7' && !await seen('updateManual'), 'hay una nueva');
+  ck(await device() === rest, 'no se mueve nada al salir una version nueva');
+  png('14-actualizar', await cmd('Page.captureScreenshot', {format: 'png'}));
+  await install();
+  ck(await until(`__up.at>40000`), 'la envia');
+  ck(await seen('updateProgress'), 'se ve el progreso');
+  ck(await device() === rest, 'ni al enviarla');
+  png('15-enviando', await cmd('Page.captureScreenshot', {format: 'png'}));
+  ck(await until(`el('accessDialog').open`), 'y pide los dos Shift');
+  png('16-instalar', await cmd('Page.captureScreenshot', {format: 'png'}));
+  ck(await ev(`__up.step===2&&__up.got.every((b,i)=>b===__image[i])&&el('accessTitle').textContent==='Install v0.98.7?'`), 'la placa tiene el archivo completo');
+  await ev(`__upConfirm()`);
+  ck(await until(`!isUpdating`) && (await st()).startsWith('Installing v0.98.7') && !(await open()) && !await ev(`canInstall`), await st());
+  const again = async (before, after = `0`) => {
+    await ev(`available=null;showUpdate();Object.assign(__up,{step:0,at:0,stopAt:0,notNewer:false});${before}`);
+    await tap('updateHandler');
+    await sleep(50);
+    await install();
+    await until(`!isUpdating||el('accessDialog').open`);
+    await ev(after);
+    await until(`!isUpdating`);
+    return await st();
+  };
+  ck(await again(`0`, `document.querySelector('#accessDialog [value=cancel]').click()`) === 'Cancelled, nothing has changed.' && await ev(`__up.step`) === 0, 'cancelar');
+  ck((await again(`0`, `__upExpire()`)).startsWith('Nobody confirmed'), 'nadie contesta: ' + await st());
+  ck((await again(`__up.stopAt=20480`)).includes('stopped answering') && !(await open()), 'la placa deja de contestar');
+  ck((await again(`__up.notNewer=true`)).includes('already has'), 'la placa la rechaza: ' + await st());
+  ck((await again(`__publish('0.98.7',19970,true)`)).includes('damaged') && await ev(`__up.at`) === 0, 'descarga danada, no envia nada: ' + await st());
+  ck(await ev(`__fetched.length`) === 2, 'solo pide los dos archivos');
   const reboots = await ev(`__reboots`);
   await ev(`el('exitButton').click()`);
   await sleep(100);

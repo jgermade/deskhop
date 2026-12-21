@@ -381,3 +381,23 @@ La 0.83.0 está en la placa del teclado desde el 21-12-2026 a las 16:40; falta c
 Compilada, sin instalar. Pestañas **Outputs, Layouts, Remaps y Device**, cada una con su botón de guardar (pedido por el usuario).
 
 Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro de la 0.81.4: cabecera oscura, tarjetas blancas, naranja `#D85A33` para la salida del teclado y verde azulado `#247B88` para la del ratón. La liebre nueva está calcada de su imagen (`site/logo.svg` e `icon.svg`, que sirven para fondo claro y oscuro).
+
+### 0.84.0: primera release (21-12-2026)
+
+- Publicada en GitHub con `release.yml`, con la landing y la página de configuración en GitHub Pages. Es la 0.83.1 con otro número.
+- La primera ejecución falló en las pruebas, sin publicar nada: la de la página llevaba la versión escrita. Ahora la lee de `CMakeLists.txt`.
+- La versión solo la sube `release.yml`: no hay que cambiarla en las ramas.
+- Instalada en la placa del teclado a las 17:20; falta confirmar la del ratón y probar los perfiles con el switch.
+
+### Sin publicar
+
+- Los perfiles pasan a ser pestañas en la barra fija de Layouts (pedido por el usuario).
+- **Salto al entrar en un monitor del otro ordenador** (visto por el usuario en el perfil 2, al subir del Arzopa al DELL): en cada entrada se llevaba el cursor al borde de al lado y se empujaba, por si un trackpad lo había movido. Ahora solo se hace si la posición es una suposición: al arrancar y al cambiar de perfil (`monitor_known`). A cambio, si alguien usó el trackpad para llevarlo a otro monitor, el cursor entra por ese monitor y se corrige empujando hacia un borde exterior.
+- **Actualizar desde la página** (`src/update.c`, `webconfig/templates/update.js`): botón *Check for updates* en Device. Solo entonces la página lee `firmware/latest.json`; descarga el `.uf2`, comprueba el SHA-256 y lo envía en mensajes de 8 bytes (las páginas en blanco, con uno solo: unos 16.600 mensajes).
+  - La placa lo guarda en `FW_STAGING` y sigue con el suyo. Exige suma correcta y una versión mayor, y pide otra vez los dos Shift (en modo configuración no hace falta). Mientras tanto no se guarda nada más en la flash.
+  - Al instalar, la primera página se borra la primera y se escribe la última: un corte de luz deja la placa como `RPI-RP2`. En la prueba, 1.199 cortes simulados y ninguno la deja a medias.
+  - La otra placa la copia por el cable, como siempre.
+  - Probado en la placa del teclado con dos compilaciones de prueba, la 0.84.2 y la 0.84.3 (no publicadas): se instala con el botón desde una página servida en `localhost`.
+- **Cursor lento y a tirones en los dos ordenadores**: no era el firmware. Llegaban 19 datos por segundo en vez de 100, con huecos múltiplos de 7,5 ms, el ritmo de la radio del ratón. Se arregló cambiando de canal el MX Ergo y volviendo.
+- **Nada desplaza a nada** (pedido por el usuario): los perfiles llevan un piloto de ancho fijo y su atajo al lado con `<kbd>`; los mensajes y avisos flotan abajo; los avisos de la disposición van sobre el dibujo; las opciones del salvapantallas se apagan en vez de ocultarse; un solo botón comprueba e instala. `tests/page/run.mjs` mide las posiciones antes y después.
+- La cabecera muestra un icono de teclado o de ratón en vez de la palabra.

@@ -35,8 +35,13 @@ function isValidBlock(bytes, magic) {
 }
 
 function showStatus(id, text, isError = false) {
-  el(id).textContent = text;
-  el(id).className = isError ? 'error' : '';
+  const status = el(id);
+  status.textContent = text;
+  status.className = isError ? 'error' : '';
+
+  /* The ones from the save bars float over the page, errors until they are clicked */
+  clearTimeout(status.timer);
+  if (text && !isError && status.closest('.save-bar')) status.timer = setTimeout(() => { status.textContent = ''; }, 6000);
 }
 
 async function waitFor(condition, ms) {

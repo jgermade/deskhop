@@ -96,7 +96,7 @@ void tud_hid_set_report_cb(uint8_t instance,
         uart_packet_t *packet = (uart_packet_t *) (buffer + START_LENGTH);
 
         /* Security - nothing is processed unless it was allowed from the keyboard, see access.c */
-        if (check_access(&global_state, packet))
+        if (check_access(&global_state, packet) && !handle_update_packet(packet, &global_state))
             process_packet(packet, &global_state);
     }
 

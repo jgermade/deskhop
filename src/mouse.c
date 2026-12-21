@@ -375,8 +375,12 @@ static void cross_local(device_t *state, enum layout_side_e side, layout_target_
 static void bring_cursor_to(device_t *state, int monitor) {
     const layout_t *layout = &state->layout;
     uint8_t *current       = &state->current_monitor[state->active_output];
+    const uint8_t output   = 1 << state->active_output;
+    const bool known       = state->monitor_known & output;
     enum layout_side_e side;
     layout_target_t hop;
+
+    state->monitor_known |= output;
 
     if (*current != monitor) {
         for (int i = 0; i < LAYOUT_MAX_MONITORS && *current != monitor; i++) {
@@ -390,8 +394,14 @@ static void bring_cursor_to(device_t *state, int monitor) {
         return;
     }
 
-    /* It should be there already, but something else might have moved it (e.g. a trackpad).
-       Push it from every neighbor towards us, unless that could push it out the other side. */
+    /* We left it there. A trackpad might have moved it since, but making sure takes the cursor to
+       the borders and that can be seen, so don't do it every time. If it's somewhere else, pushing
+       it against an outer border brings it back, see leave_monitor. */
+    if (known)
+        return;
+
+    /* It's only a guess, so push it from every neighbor towards us, unless that could push it out
+       the other side. */
     for (int i = 0; i < layout->count; i++) {
         if (i == monitor || layout->monitors[i].output != state->active_output)
             continue;
