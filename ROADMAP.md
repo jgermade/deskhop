@@ -21,7 +21,14 @@ Decisiones y contexto en [`RECORD.md`](RECORD.md).
 
 ## Fase 1 · Verificar en hardware real (antes de escribir firmware)
 
-Con el firmware actual, en cada SO con dos o más monitores:
+Se hará con **Claude Code en el Mac 2** (hay permisos de administrador). Procedimiento en
+`RECORD.md` (sesión 2). Con la configuración actual no hay que cambiar nada: las dos salidas
+tienen `Screen Count = 1`, así que ya mandan coordenadas absolutas sin el arreglo de macOS.
+
+- [ ] Preparar el Mac 2: clonar el repositorio, instalar Claude Code y, con Homebrew, `cmake` y el compilador ARM (`arm-none-eabi-gcc` con newlib) para compilar y flashear desde allí.
+- [ ] Registrar la disposición de pantallas (`NSScreen`) y la posición del cursor (`NSEvent.mouseLocation`) en el Mac 2 y en el Mac 1 mientras se mueve el ratón por el DeskHop.
+
+Preguntas, en cada SO con dos o más monitores:
 
 - [ ] **macOS**: con `Screen Count = 1`, ¿el ratón absoluto llega a todos los monitores o solo al principal (el de la barra de menús)?
 - [ ] macOS: ¿el espacio 0–32767 cubre el rectángulo que engloba todos los monitores, en puntos?
@@ -54,6 +61,9 @@ El resultado decide la estrategia de cruce por SO en la fase 3.
 - [ ] Respetar `switch_lock`, modo juego, `jump_threshold` y botones pulsados al cruzar.
 
 ## Fase 4 · Interfaz web
+
+- [ ] Prototipo: ignorar los atajos de perfil si también se pulsa ⌘ u option (la captura ⌘ + control + shift + 4 de macOS los dispara).
+- [ ] Prototipo: el ejemplo tiene Output A = Mac 2 y B = Mac 1; en el dispositivo real es al revés (A = Mac 1 a la derecha, B = Mac 2 a la izquierda).
 
 - [ ] Llevar el editor y `mini.js` a `webconfig/templates/` y generarlos con `render.py`.
 - [ ] `$hid` real: conectar, leer y guardar la disposición; leer la configuración actual al abrir.

@@ -68,6 +68,59 @@ Dos Macs. En el Mac 1 no hay permisos de administrador.
 - `af3bee0` DELL y Samsung a 1920 × 1080.
 - `7c518e6` arranque genérico, SO por salida, límites y atajos.
 
+La PR #1 se fusionó en `main` como un único commit (`95fc203`).
+
+## 2026-12-20 / 21 · Sesión 1 (cont.): firmware, configuración real y preparación de la fase 1
+
+### Dónde está el build
+
+- `.github/workflows/build.yml` compila en cada push a `main` y en cada PR contra `main`: genera la página (`webconfig`, `make`), la imagen de disco (`disk/create.sh`) y el firmware, y sube `build/deskhop.uf2` como **artifact** `deskhop-gha-<n>` (no como release).
+- Está al final de la página de cada ejecución en Actions, sección *Artifacts*, con sesión iniciada en GitHub. El de `main` tras la PR #1 es `deskhop-gha-5` (ejecución 50146065714, caduca el 17-03-2027).
+- También sirven las releases oficiales de `hrvach/deskhop`: el firmware de esta rama funciona igual, porque solo se añadieron el prototipo y documentos.
+
+### Actualizar y configurar
+
+- `config.htm` va **dentro del `.uf2`**: `disk/create.sh` lo mete en una imagen FAT (`disk/disk.img`) que `disk/disk.S` incluye en el firmware. Al actualizar se actualiza también la página.
+- Modo configuración: **control izquierdo + shift derecho + C + O** (en Mac, control ⌃, no command ⌘), con el teclado conectado al DeskHop. La unidad DESKHOP aparece en el ordenador conectado a la placa donde está el teclado; esa placa se actualiza y luego actualiza la otra por UART.
+- Teclado y ratón pueden ir en cualquiera de las dos placas, salvo con *Enforce Ports* (teclado en A, ratón en B; desactivado por defecto). Los ajustes son por placa: cada ordenador debe ir siempre a la misma.
+- Alternativa: botón de la Pico al conectarla → unidad RPI-RP2, en cada placa.
+
+### Configuración real del dispositivo
+
+| Salida | Ordenador | Screen Position | Operating System | Screen Count |
+|---|---|---|---|---|
+| A | Mac 1 (Samsung + MacBook, sin admin) | Right | MacOS | 1 |
+| B | Mac 2 (DELL + Arzopa apilados, con admin) | Left | Linux (valor por defecto) | 1 |
+
+- Speed X 16, Speed Y 28 y bordes sin calibrar (0 / 32767) en las dos.
+- Con `Screen Count = 1` no se llama nunca a `switch_virtual_desktop()`, así que **las dos salidas mandan coordenadas absolutas puras**: el comportamiento diario ya es el resultado de la prueba de la fase 1.
+- El prototipo tiene A y B al revés que el dispositivo (pendiente en el ROADMAP, fase 4).
+
+### Procedimiento de la fase 1 (macOS, sin admin)
+
+Disposición de pantallas en puntos:
+```
+osascript -l JavaScript -e 'ObjC.import("AppKit"); var s=$.NSScreen.screens, o=[]; for (var i=0;i<s.count;i++){var n=s.objectAtIndex(i), f=n.frame; o.push(n.localizedName.js+": x="+f.origin.x+" y="+f.origin.y+" w="+f.size.width+" h="+f.size.height)} o.join("\n")'
+```
+Posición del cursor (origen en la esquina inferior izquierda del principal, Y hacia arriba):
+```
+osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(){ while(true){ var p=$.NSEvent.mouseLocation; console.log(Math.round(p.x)+", "+Math.round(p.y)); delay(0.2) } }'
+```
+1. Con el ratón del DeskHop, ¿el cursor llega a todos los monitores o solo al principal?
+2. Coordenadas en las cuatro esquinas.
+3. Mover la barra de menús a otro monitor (Ajustes › Pantallas › Alinear…) y repetir.
+4. ¿Velocidad distinta entre monitores o zonas inalcanzables?
+
+Sin resultados todavía.
+
+### Incidencias
+
+- El prototipo interpreta ⌘ + control + shift + 4 (captura de macOS al portapapeles) como el atajo de perfil 4. Pendiente.
+- Confusión fácil entre el prototipo (`webconfig/prototype/layout-editor.html`, no conecta) y la configuración real (`config.htm` de la unidad DESKHOP).
+
 ### Siguiente sesión
 
-Nueva rama. Empezar por la fase 1 (verificar en hardware) y el diseño del formato de configuración de la fase 2.
+Claude Code en el **Mac 2**, nueva rama desde `main`:
+1. Preparar el entorno (repositorio, Claude Code, Homebrew con `cmake` y compilador ARM).
+2. Fase 1: medir en el Mac 2 y luego en el Mac 1, anotar los resultados aquí y decidir la estrategia de cruce por SO.
+3. Fase 2: diseño del formato de configuración.
