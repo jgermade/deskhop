@@ -1,12 +1,13 @@
 {# templates/layout.html: display layout editor, see layout.js #}
 
 <section class="card layout online" id="layout">
-  <p class="hint" id="profilesHint">Profiles are for displays that move to the other computer, for example with an HDMI switch. Press Left Ctrl + Left Shift + 1 to 4 to change.</p>
+  <p class="hint" id="profilesHint">Profiles are for displays that move to the other computer, for example with an HDMI switch. An empty one starts as a copy: change what is different and save.</p>
 
-  <svg id="desk" tabindex="0"></svg>
+  <div class="desk-box">
+    <svg id="desk" tabindex="0"></svg>
+    <div id="layoutWarnings"></div>
+  </div>
   <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
-
-  <div id="layoutWarnings"></div>
 
   <div class="toolbar">
     <button type="button" class="button" id="layoutAdd">Add display</button>
@@ -20,8 +21,8 @@
       <summary>Check against MacOS</summary>
       <p class="hint">Only needed if the cursor gets stuck between two displays of the same computer. This is how
         System Settings › Displays should look. Small differences don't matter, the cursor follows the desk above.</p>
-      <div id="osFields"></div>
       <div id="osPreview"></div>
+      <div id="osFields"></div>
     </details>
   </div>
 </section>

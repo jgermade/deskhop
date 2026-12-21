@@ -133,6 +133,11 @@ Diseño en `RECORD.md`.
 - [ ] Cambio automático sin depender de la página (lo descarta el usuario): un programa pequeño en el Mac keyboard, un cable desde el switch, o que la placa mande sobre el switch por infrarrojos. Comprobado en el Mac keyboard: deja de ver el DELL al cambiar el switch.
 - [ ] Color del teclado (Ducky One 2 SF) según el ordenador o el perfil: sin protocolo conocido, ver `RECORD.md`.
 
+## Inercia en el scroll (pedido el 21-12-2026)
+
+- [ ] Versión de prueba, después de la 0.85.0: tras un impulso rápido de la rueda, la placa sigue mandando pasos cada vez más espaciados. Se frena al girar al revés, hacer clic o cambiar de ordenador. Opción en Mouse, apagada de serie.
+- [ ] Ver cómo se lleva con el suavizado de macOS: los pasos son enteros, y los finos (*Resolution Multiplier*) no van bien ahí según Ploopy.
+
 ## Fase 5 · Documentación
 
 - [ ] README: sección nueva de disposición de monitores y perfiles; quitar o actualizar "Multiple screens per output" y las limitaciones conocidas.

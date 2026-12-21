@@ -11,7 +11,7 @@ const updateIs = { idle: 0, receiving: 1, ready: 2, installing: 3 };
 const updateErrors = { 0: 'Nobody confirmed it in time, nothing has changed.', 4: 'The boards are copying their firmware from each other, try again in a minute.', 5: 'The board did not get it right, try again.',
   6: 'The board already has this version or a newer one.', 7: 'Updates are disabled in the firmware of this board.' };
 
-let available = null, updateReply = {}, isUpdating = false;
+let available = null, updateReply = {}, isUpdating = false, canInstall = false;
 
 const updateStatus = (text, isError) => showStatus('updateStatus', text, isError);
 
@@ -22,20 +22,26 @@ function handleUpdateReport(data) {
   return true;
 }
 
+/* The same button checks and installs */
 function showUpdate() {
   const isNew = !!available && deviceValues[78] < available.number, isManual = isNew && deviceValues[78] < UPDATES_SINCE;
-  el('updateInstall').hidden = !isNew || isManual;
+  canInstall = isNew && !isManual;
+  el('updateButton').textContent = canInstall ? `Install v${available.version}` : 'Check for updates';
+  el('updateButton').classList.toggle('button-primary', canInstall);
   el('updateManual').hidden = !isManual;
   el('updateNews').hidden = !isNew;
   if (!isNew) return;
 
-  el('updateInstall').textContent = `Install v${available.version}`;
   el('updateNews').href = `https://github.com/jgermade/deskhopper/releases/tag/v${available.version}`;
   el('updateFile').href = PUBLISHED + available.file;
 }
 
+function updateHandler() {
+  return canInstall ? installUpdate() : checkUpdate();
+}
+
 /* Only when asked to, the page works without a connection */
-async function checkUpdateHandler() {
+async function checkUpdate() {
   updateStatus('Checking…');
   try {
     const response = await fetch(`${PUBLISHED}latest.json`, { cache: 'no-store' });
@@ -118,7 +124,7 @@ async function confirmFirmware() {
   return true;
 }
 
-function installUpdateHandler() {
+function installUpdate() {
   askFirst(`Install v${available.version}?`, [
     'It takes about a minute. The cursor may stutter while the board gets it.',
     'Then this board restarts, and the other one copies it through the cable and restarts too.',

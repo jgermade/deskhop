@@ -63,11 +63,15 @@ main { padding-bottom: 4rem; }
 .top h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; }
 .top h1 svg { width: 2.6rem; height: 2.4rem; }
 .top h1 b { color: #f0714a; }
-#deviceName { color: var(--muted); font-weight: 400; }
+#deviceName { width: 2.1rem; height: 1.5rem; color: var(--muted); }
+.top h1 #deviceName svg { display: none; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.top h1 #deviceName.is-keyboard .icon-keyboard, .top h1 #deviceName.is-mouse .icon-mouse { display: block; }
 .top nav { display: flex; }
 .top [role=tab] { padding: .95rem .9rem; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .top [role=tab]:hover { color: var(--ink); }
 .top [role=tab][aria-selected=true] { color: var(--ink); box-shadow: inset 0 -3px #f0714a; }
+.top-device .button { min-width: 9.2rem; }
+#connection { min-width: 9rem; text-align: center; }
 .top-device { display: flex; align-items: center; gap: .8rem; margin: .5rem 0 .5rem auto; }
 #connection { padding: .25rem .8rem; border: 1px solid currentColor; border-radius: 7px; color: #ff9c8f; }
 #connection::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .5rem; border-radius: 50%; background: currentColor; vertical-align: .1rem; }
@@ -76,8 +80,14 @@ main { padding-bottom: 4rem; }
 .is-connected .online { opacity: 1; }
 .save-bar { position: sticky; top: var(--top-height, 3.5rem); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; margin: 0 -12px 1.2rem; padding: .7rem 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .save-bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
-.save-bar span { color: var(--muted); }
-.save-bar span:empty { display: none; }
+
+/* Messages float over the page, nothing moves when they come and go */
+.message, .save-bar [role=status] { position: fixed; bottom: 1.2rem; left: 50%; z-index: 6; width: max-content; max-width: min(44rem, calc(100vw - 2rem)); transform: translateX(-50%); padding: .7rem 1.1rem; border-radius: 9px; background: #20262e; color: #f1f3f6; box-shadow: 0 6px 24px rgba(32, 38, 46, .35); }
+.save-bar [role=status]:empty { display: none; }
+.save-bar [role=status].error { margin: 0; background: var(--error); cursor: pointer; }
+body:has(#notice:not([hidden])) .save-bar [role=status] { bottom: 6.5rem; }
+#notice { display: flex; align-items: center; gap: 1rem; }
+#notice .button { color: inherit; border-color: #4a5563; }
 
 .card { padding: 1.1rem 1.3rem 1.3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 1px 3px rgba(32, 38, 46, .08); }
 .column .card { border-top: 3px solid var(--out); }
@@ -91,26 +101,29 @@ main { padding-bottom: 4rem; }
 .field-help { display: block; margin-top: .3rem; font-size: .87rem; line-height: 1.4; color: var(--muted); }
 .wide { grid-column: 1 / -1; }
 h4.wide { margin-top: .3rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
-.has-layout .only-without-layout, .output:not(.has-screensaver) .only-with-screensaver { display: none; }
+.has-layout .only-without-layout { display: none; }
+.field[inert] { opacity: .45; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.1rem; }
 .toolbar .last { margin-left: auto; }
 /* Tabs on the line of their save bar */
 #profiles { display: flex; align-self: stretch; margin: -.7rem auto -.7rem 0; overflow-x: auto; scrollbar-width: none; }
 #profiles button { padding: .7rem .9rem; border: 0; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
 #profiles button:hover, #profiles .is-stored { color: var(--ink); }
-#profiles [aria-pressed=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--orange); }
-#profiles small { margin-left: .3rem; font-weight: 400; color: var(--muted); }
-#profiles small:empty { display: none; }
-@media (max-width: 40rem) {
-  #profiles button { padding-inline: .6rem; }
-  #profiles button:not(.is-stored) small { display: none; }
-}
-#profiles + div { flex: 1 1 18rem; flex-wrap: nowrap; justify-content: flex-end; text-align: right; }
+#profiles [aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -3px var(--orange); }
+#profiles button:focus-visible { outline-offset: -3px; }
+#profiles i { display: inline-block; width: .6rem; height: .6rem; margin-right: .5rem; border: 1.5px solid var(--muted); border-radius: 50%; }
+#profiles .is-stored i { background: var(--muted); }
+#profiles .is-in-use i { border-color: #2f9e6b; background: #2f9e6b; box-shadow: 0 0 0 3px rgba(47, 158, 107, .25); }
+@media (max-width: 62rem) { #profiles { margin-block: -.3rem 0; } }
+@media (max-width: 40rem) { #profiles button { padding-inline: .5rem; } }
+#profileTip { flex: 1; white-space: nowrap; }
+#profileKey { min-width: 1.6rem; text-align: center; }
+#layoutReset { min-width: 9.2rem; justify-content: flex-end; }
+#profileTip kbd { padding: .1rem .45rem; border-bottom-width: 2px; border-radius: 5px; color: var(--ink); font-size: .85rem; }
 .hint { color: var(--muted); }
 .error { margin-top: .7rem; }
-.error, .save-bar .error { color: var(--error); }
-#warning, #notice { margin: 1.2rem 0 .5rem; padding: 1rem 1.3rem; border: 1px solid var(--error); border-radius: 10px; }
-#notice { border-color: var(--teal); }
+.error { color: var(--error); }
+#warning { margin: 1.2rem 0 .5rem; padding: 1rem 1.3rem; border: 1px solid var(--error); border-radius: 10px; }
 dialog { max-width: 34rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgba(32, 38, 46, .55); }
 dialog ul { margin: .8rem 0 1.3rem; padding-left: 1.2rem; }
@@ -120,6 +133,9 @@ dialog p { margin-top: .8rem; }
 kbd { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--raised); font: inherit; }
 
 /* Display layout editor */
+.desk-box { position: relative; }
+#layoutWarnings { position: absolute; inset: auto .7rem .7rem; pointer-events: none; }
+#layoutWarnings .error { width: fit-content; margin: .4rem auto 0; padding: .3rem .8rem; border-radius: 7px; background: var(--surface); box-shadow: 0 1px 4px rgba(32, 38, 46, .25); }
 #desk { display: block; width: 100%; height: 380px; margin: 1rem 0 .7rem; border-radius: 7px; background: var(--bg); touch-action: none; user-select: none; }
 #desk g { cursor: grab; }
 #osPreview svg { display: block; width: 100%; height: 150px; margin: .4rem 0 1rem; }
@@ -144,11 +160,11 @@ details > * + * { margin-top: .8rem; }
 #captureBanner { position: fixed; inset: 0 0 auto; z-index: 10; padding: 1rem; background: #c14a24; color: #fff; text-align: center; }
 
 /* Nothing else should be sent during an update */
-body:not(.is-updating) #updateProgress { display: none; }
-.update { margin: 1rem 0 0; }
-.update:has(#updateStatus:empty) { display: none; }
+body:not(.is-updating) #updateProgress { visibility: hidden; }
+.update { min-height: 3em; margin: 1rem 0 0; }
+#updateButton { min-width: 10rem; }
 .card a { color: #1c6571; }
-#updateProgress { width: 100%; accent-color: var(--orange); }
+#updateProgress { display: block; width: 100%; accent-color: var(--orange); }
 .is-updating .online button, .is-updating #exitButton { pointer-events: none; opacity: .5; }
   </style>
 
@@ -160,7 +176,11 @@ body:not(.is-updating) #updateProgress { display: none; }
 
   <header class="top"><div class="container">
     <h1><svg viewBox="435 95 1050 945" aria-hidden="true"><linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="500" y1="1000" x2="760" y2="640"><stop stop-color="#3a9dab"/><stop offset="1" stop-color="#e8673f"/></linearGradient><path fill="url(#brand)" d="M903 200C1010 200 1160 240 1228 350C1190 270 1120 232 1060 197C1030 175 1025 140 1032 110C1150 125 1220 215 1270 337C1355 335 1395 380 1430 432C1452 465 1456 488 1445 510C1425 545 1365 545 1310 552C1275 575 1262 605 1262 635C1330 655 1400 670 1455 725C1480 760 1465 785 1425 783C1385 775 1340 730 1290 727L1200 726C1145 715 1102 680 1096 620C1088 660 1097 695 1113 717H886C890 680 885 640 858 622C875 680 860 740 820 785C770 840 690 860 605 870C580 920 560 965 530 1000C500 1030 460 1028 447 1000C440 975 480 935 495 910C520 870 520 830 545 800C570 790 600 785 618 765C630 740 620 690 622 645C580 635 558 600 558 570C560 530 590 510 615 510C645 512 655 535 658 560C700 500 760 455 840 443C930 430 1010 465 1090 463C1140 463 1168 435 1167 392C1060 365 930 330 903 200Z"/></svg>
-      <span>Desk<b>Hopper</b> <span id="deviceName">Config</span></span></h1>
+      <span>Desk<b>Hopper</b></span>
+      <span id="deviceName" role="img">
+        <svg class="icon-keyboard" viewBox="0 0 28 20"><rect x="1" y="2" width="26" height="16" rx="3"/><path d="M6 7h.01M10 7h.01M14 7h.01M18 7h.01M22 7h.01M8 10.5h.01M12 10.5h.01M16 10.5h.01M20 10.5h.01M9 14h10"/></svg>
+        <svg class="icon-mouse" viewBox="0 0 28 20"><rect x="8" y="1" width="12" height="18" rx="6"/><path d="M14 5v3"/></svg>
+      </span></h1>
 
     <nav role="tablist">
       <button type="button" role="tab" id="tabOutputs" aria-controls="panelOutputs" aria-selected="true">Outputs</button>
@@ -177,7 +197,8 @@ body:not(.is-updating) #updateProgress { display: none; }
   </div></header>
 
   <main><div class="container">
-    <p id="notice" role="status" hidden></p>
+    <div id="notice" class="message" hidden><span id="noticeText" role="status"></span>
+      <button type="button" class="button button-clear" id="noticeClose">Close</button></div>
     <div id="warning" hidden>
       <h3>Oh, no!</h3>
       Unfortunately, your browser does not support WebHID or the Permissions Policy is blocking its usage. Please try Chromium
@@ -864,20 +885,21 @@ body:not(.is-updating) #updateProgress { display: none; }
     <section role="tabpanel" id="panelLayouts" aria-labelledby="tabLayouts" hidden>
       <header class="save-bar">
         <h2>Layouts</h2>
-        <nav class="online" id="profiles" hidden>
+        <nav class="online" id="profiles">
           
-          <button type="button" data-profile="0">Profile 1 <small></small></button>
+          <button type="button" data-profile="0"><i></i>Profile 1</button>
           
-          <button type="button" data-profile="1">Profile 2 <small></small></button>
+          <button type="button" data-profile="1"><i></i>Profile 2</button>
           
-          <button type="button" data-profile="2">Profile 3 <small></small></button>
+          <button type="button" data-profile="2"><i></i>Profile 3</button>
           
-          <button type="button" data-profile="3">Profile 4 <small></small></button>
+          <button type="button" data-profile="3"><i></i>Profile 4</button>
           
         </nav>
+        <span class="online" id="profileTip"><kbd>Left Ctrl</kbd> <kbd>Left Shift</kbd> <kbd id="profileKey">1</kbd></span>
         <div class="online">
           <span id="layoutStatus" role="status"></span>
-          <button type="button" class="button" id="profileUse" hidden>Use this one now</button>
+          <button type="button" class="button" id="profileUse">Use this one now</button>
           <button type="button" class="button button-primary" id="layoutSave">Save layout</button>
         </div>
       </header>
@@ -885,12 +907,13 @@ body:not(.is-updating) #updateProgress { display: none; }
       
 
 <section class="card layout online" id="layout">
-  <p class="hint" id="profilesHint">Profiles are for displays that move to the other computer, for example with an HDMI switch. Press Left Ctrl + Left Shift + 1 to 4 to change.</p>
+  <p class="hint" id="profilesHint">Profiles are for displays that move to the other computer, for example with an HDMI switch. An empty one starts as a copy: change what is different and save.</p>
 
-  <svg id="desk" tabindex="0"></svg>
+  <div class="desk-box">
+    <svg id="desk" tabindex="0"></svg>
+    <div id="layoutWarnings"></div>
+  </div>
   <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
-
-  <div id="layoutWarnings"></div>
 
   <div class="toolbar">
     <button type="button" class="button" id="layoutAdd">Add display</button>
@@ -904,8 +927,8 @@ body:not(.is-updating) #updateProgress { display: none; }
       <summary>Check against MacOS</summary>
       <p class="hint">Only needed if the cursor gets stuck between two displays of the same computer. This is how
         System Settings › Displays should look. Small differences don't matter, the cursor follows the desk above.</p>
-      <div id="osFields"></div>
       <div id="osPreview"></div>
+      <div id="osFields"></div>
     </details>
   </div>
 </section>
@@ -932,11 +955,11 @@ body:not(.is-updating) #updateProgress { display: none; }
   </div>
 
   <div id="remapList"></div>
-  <div id="remapWarnings"></div>
 
   <div class="toolbar">
     <button type="button" class="button" id="remapAdd">Add remap</button>
   </div>
+  <div id="remapWarnings"></div>
 </section>
     </section>
 
@@ -995,13 +1018,12 @@ body:not(.is-updating) #updateProgress { display: none; }
 </label>
 
           </div>
-          <p class="update"><span id="updateStatus" role="status"></span> <a id="updateNews" target="_blank" rel="noopener" hidden>What's new</a></p>
+          <p class="update"><span id="updateStatus" role="status">New versions come from GitHub.</span> <a id="updateNews" target="_blank" rel="noopener" hidden>What's new</a>
+            <span id="updateManual" hidden><a id="updateFile">Download it</a>, press Left Shift + Right Shift + A, and copy it to the RPI-RP2 drive.</span></p>
           <progress id="updateProgress" max="1" value="0" aria-label="Firmware sent"></progress>
-          <p class="hint" id="updateManual" hidden>This board can't be updated from here yet: <a id="updateFile">download the file</a>, press Left Shift + Right Shift + A and copy it to the RPI-RP2 drive.</p>
           <div class="toolbar">
-            <button type="button" class="button button-primary" id="updateInstall" data-handler="installUpdateHandler" hidden></button>
-            <button type="button" class="button" data-handler="checkUpdateHandler">Check for updates</button>
             <button type="button" class="button" data-handler="readHandler">Read again</button>
+            <button type="button" class="button" id="updateButton" data-handler="updateHandler">Check for updates</button>
             <button type="button" class="button button-clear last" data-handler="wipeConfigHandler">Wipe config…</button>
           </div>
         </section>
@@ -1218,8 +1240,10 @@ function showDevice() {
     outputNames[here] = deviceValues[85] ? 'keyboard' : 'mouse';
     outputNames[1 - here] = deviceValues[85] ? 'mouse' : 'keyboard';
   }
-  el('deviceName').textContent = isConnected ? outputNames[here] : 'Config';
-  document.title = `DeskHopper ${el('deviceName').textContent}`;
+  const name = isConnected ? outputNames[here] : '';
+  el('deviceName').className = name && `is-${name}`;
+  el('deviceName').title = name && `Connected to the board with the ${name}`;
+  document.title = `DeskHopper ${name || 'Config'}`;
   document.querySelectorAll('[data-output]').forEach(e => { e.textContent = outName(e.dataset.output); });
 
   const columns = document.querySelectorAll('.column');
@@ -1326,10 +1350,14 @@ async function disconnect() {
 
 addEventListener('pagehide', () => { if (!inConfigMode()) sendReport(packetType.accessMsg, [0]); });
 
+let closedNotice;
+
 function showNotice(text) {
-  el('notice').textContent = text;
-  el('notice').hidden = !text;
+  el('noticeText').textContent = text;
+  el('notice').hidden = !text || text === closedNotice;
 }
+el('noticeClose').addEventListener('click', () => { closedNotice = el('noticeText').textContent; el('notice').hidden = true; });
+document.querySelectorAll('.save-bar [role=status]').forEach(status => status.addEventListener('click', () => { status.textContent = ''; }));
 
 /* Unplugged, or out of config mode */
 navigator.hid?.addEventListener?.('disconnect', event => { if (event.device === device) forgetDevice(); });
@@ -1468,8 +1496,13 @@ async function speedChangedHandler(element) {
 }
 
 /* Its other settings only make sense when it's enabled */
-document.querySelectorAll('.screensaver-mode select').forEach(select => select.addEventListener('input', () =>
-  select.closest('.output').classList.toggle('has-screensaver', Number(select.value) > 0)));
+function showScreensaver(select) {
+  select.closest('.output').querySelectorAll('.only-with-screensaver').forEach(field => { field.inert = !Number(select.value); });
+}
+document.querySelectorAll('.screensaver-mode select').forEach(select => {
+  select.addEventListener('input', () => showScreensaver(select));
+  showScreensaver(select);
+});
 
 async function saveHandler(statusId) {
   const elements = document.querySelectorAll('.api');
@@ -1539,8 +1572,13 @@ function isValidBlock(bytes, magic) {
 }
 
 function showStatus(id, text, isError = false) {
-  el(id).textContent = text;
-  el(id).className = isError ? 'error' : '';
+  const status = el(id);
+  status.textContent = text;
+  status.className = isError ? 'error' : '';
+
+  /* The ones from the save bars float over the page, errors until they are clicked */
+  clearTimeout(status.timer);
+  if (text && !isError && status.closest('.save-bar')) status.timer = setTimeout(() => { status.textContent = ''; }, 6000);
 }
 
 async function waitFor(condition, ms) {
@@ -1613,7 +1651,7 @@ const updateIs = { idle: 0, receiving: 1, ready: 2, installing: 3 };
 const updateErrors = { 0: 'Nobody confirmed it in time, nothing has changed.', 4: 'The boards are copying their firmware from each other, try again in a minute.', 5: 'The board did not get it right, try again.',
   6: 'The board already has this version or a newer one.', 7: 'Updates are disabled in the firmware of this board.' };
 
-let available = null, updateReply = {}, isUpdating = false;
+let available = null, updateReply = {}, isUpdating = false, canInstall = false;
 
 const updateStatus = (text, isError) => showStatus('updateStatus', text, isError);
 
@@ -1624,20 +1662,26 @@ function handleUpdateReport(data) {
   return true;
 }
 
+/* The same button checks and installs */
 function showUpdate() {
   const isNew = !!available && deviceValues[78] < available.number, isManual = isNew && deviceValues[78] < UPDATES_SINCE;
-  el('updateInstall').hidden = !isNew || isManual;
+  canInstall = isNew && !isManual;
+  el('updateButton').textContent = canInstall ? `Install v${available.version}` : 'Check for updates';
+  el('updateButton').classList.toggle('button-primary', canInstall);
   el('updateManual').hidden = !isManual;
   el('updateNews').hidden = !isNew;
   if (!isNew) return;
 
-  el('updateInstall').textContent = `Install v${available.version}`;
   el('updateNews').href = `https://github.com/jgermade/deskhopper/releases/tag/v${available.version}`;
   el('updateFile').href = PUBLISHED + available.file;
 }
 
+function updateHandler() {
+  return canInstall ? installUpdate() : checkUpdate();
+}
+
 /* Only when asked to, the page works without a connection */
-async function checkUpdateHandler() {
+async function checkUpdate() {
   updateStatus('Checking…');
   try {
     const response = await fetch(`${PUBLISHED}latest.json`, { cache: 'no-store' });
@@ -1720,7 +1764,7 @@ async function confirmFirmware() {
   return true;
 }
 
-function installUpdateHandler() {
+function installUpdate() {
   askFirst(`Install v${available.version}?`, [
     'It takes about a minute. The cursor may stutter while the board gets it.',
     'Then this board restarts, and the other one copies it through the cable and restarts too.',
@@ -1932,7 +1976,7 @@ async function readLayout() {
     if (stored && stored.length) drafts[p] = stored;
     else profilesStored &= ~(1 << p);
   }
-  el('profiles').hidden = el('profilesHint').hidden = isOld;
+  for (const id of ['profiles', 'profileTip', 'profileUse', 'profilesHint']) el(id).hidden = isOld;
   profile = -1;
   openProfile(profileInUse);
 }
@@ -1946,12 +1990,7 @@ function openProfile(p) {
   selected = null;
   displays = drafts[p] || (from >= 0 && profilesStored ? displays.map(d => ({ ...d, fixed: d.fixed && [...d.fixed] })) : layoutFromOutputs());
 
-  if (isStored(p)) showStatus('layoutStatus', p === profileInUse ? 'In use.' : `Not in use now: press ${profileKeys(p)}.`);
-  else if (profilesStored) showStatus('layoutStatus', 'Not saved yet.');
-  else showStatus('layoutStatus', 'Not in use yet: this is a starting point from the settings in Outputs.');
-
-  if (from >= 0 && !drafts[p] && profilesStored)
-    showStatus('layoutStatus', `New: this is a copy of profile ${from + 1}. Change what is different and save.`);
+  showStatus('layoutStatus', '');
   renderLayout();
 }
 
@@ -1973,7 +2012,7 @@ function handleProfileReport(data) {
   if (data[2] !== packetType.profileMsg) return false;
 
   [, , , profileInUse, profilesStored] = data;
-  showStatus('layoutStatus', profile === profileInUse ? 'In use.' : `Profile ${profileInUse + 1} is in use now.`);
+  showStatus('layoutStatus', `Profile ${profileInUse + 1} is in use now.`);
   renderProfiles();
   return true;
 }
@@ -1986,10 +2025,12 @@ function renderProfiles() {
     const p = Number(button.dataset.profile);
     button.setAttribute('aria-pressed', p === profile);
     button.classList.toggle('is-stored', isStored(p));
-    button.querySelector('small').textContent = isStored(p) ? p === profileInUse ? 'in use' : '' : 'empty';
-    button.title = profileKeys(p);
+    button.classList.toggle('is-in-use', isStored(p) && p === profileInUse);
+    button.title = isStored(p) ? p === profileInUse ? 'In use' : 'Saved' : 'Empty';
+    button.setAttribute('aria-label', `Profile ${p + 1}, ${button.title.toLowerCase()}`);
   }
-  el('profileUse').hidden = profile === profileInUse || !isStored(profile);
+  el('profileUse').disabled = profile === profileInUse || !isStored(profile);
+  el('profileKey').textContent = profile + 1;
   el('layoutReset').textContent = profilesStored & ~(1 << profile) ? 'Delete profile…' : 'Reset layout…';
   el('layoutReset').disabled = profilesStored > 0 && !isStored(profile);
 }

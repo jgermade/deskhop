@@ -129,8 +129,10 @@ function showDevice() {
     outputNames[here] = deviceValues[85] ? 'keyboard' : 'mouse';
     outputNames[1 - here] = deviceValues[85] ? 'mouse' : 'keyboard';
   }
-  el('deviceName').textContent = isConnected ? outputNames[here] : 'Config';
-  document.title = `DeskHopper ${el('deviceName').textContent}`;
+  const name = isConnected ? outputNames[here] : '';
+  el('deviceName').className = name && `is-${name}`;
+  el('deviceName').title = name && `Connected to the board with the ${name}`;
+  document.title = `DeskHopper ${name || 'Config'}`;
   document.querySelectorAll('[data-output]').forEach(e => { e.textContent = outName(e.dataset.output); });
 
   const columns = document.querySelectorAll('.column');
@@ -237,10 +239,14 @@ async function disconnect() {
 
 addEventListener('pagehide', () => { if (!inConfigMode()) sendReport(packetType.accessMsg, [0]); });
 
+let closedNotice;
+
 function showNotice(text) {
-  el('notice').textContent = text;
-  el('notice').hidden = !text;
+  el('noticeText').textContent = text;
+  el('notice').hidden = !text || text === closedNotice;
 }
+el('noticeClose').addEventListener('click', () => { closedNotice = el('noticeText').textContent; el('notice').hidden = true; });
+document.querySelectorAll('.save-bar [role=status]').forEach(status => status.addEventListener('click', () => { status.textContent = ''; }));
 
 /* Unplugged, or out of config mode */
 navigator.hid?.addEventListener?.('disconnect', event => { if (event.device === device) forgetDevice(); });
@@ -379,8 +385,13 @@ async function speedChangedHandler(element) {
 }
 
 /* Its other settings only make sense when it's enabled */
-document.querySelectorAll('.screensaver-mode select').forEach(select => select.addEventListener('input', () =>
-  select.closest('.output').classList.toggle('has-screensaver', Number(select.value) > 0)));
+function showScreensaver(select) {
+  select.closest('.output').querySelectorAll('.only-with-screensaver').forEach(field => { field.inert = !Number(select.value); });
+}
+document.querySelectorAll('.screensaver-mode select').forEach(select => {
+  select.addEventListener('input', () => showScreensaver(select));
+  showScreensaver(select);
+});
 
 async function saveHandler(statusId) {
   const elements = document.querySelectorAll('.api');

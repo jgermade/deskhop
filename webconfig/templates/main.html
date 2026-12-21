@@ -18,7 +18,11 @@
 
   <header class="top"><div class="container">
     <h1><svg viewBox="435 95 1050 945" aria-hidden="true"><linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="500" y1="1000" x2="760" y2="640"><stop stop-color="#3a9dab"/><stop offset="1" stop-color="#e8673f"/></linearGradient><path fill="url(#brand)" d="M903 200C1010 200 1160 240 1228 350C1190 270 1120 232 1060 197C1030 175 1025 140 1032 110C1150 125 1220 215 1270 337C1355 335 1395 380 1430 432C1452 465 1456 488 1445 510C1425 545 1365 545 1310 552C1275 575 1262 605 1262 635C1330 655 1400 670 1455 725C1480 760 1465 785 1425 783C1385 775 1340 730 1290 727L1200 726C1145 715 1102 680 1096 620C1088 660 1097 695 1113 717H886C890 680 885 640 858 622C875 680 860 740 820 785C770 840 690 860 605 870C580 920 560 965 530 1000C500 1030 460 1028 447 1000C440 975 480 935 495 910C520 870 520 830 545 800C570 790 600 785 618 765C630 740 620 690 622 645C580 635 558 600 558 570C560 530 590 510 615 510C645 512 655 535 658 560C700 500 760 455 840 443C930 430 1010 465 1090 463C1140 463 1168 435 1167 392C1060 365 930 330 903 200Z"/></svg>
-      <span>Desk<b>Hopper</b> <span id="deviceName">Config</span></span></h1>
+      <span>Desk<b>Hopper</b></span>
+      <span id="deviceName" role="img">
+        <svg class="icon-keyboard" viewBox="0 0 28 20"><rect x="1" y="2" width="26" height="16" rx="3"/><path d="M6 7h.01M10 7h.01M14 7h.01M18 7h.01M22 7h.01M8 10.5h.01M12 10.5h.01M16 10.5h.01M20 10.5h.01M9 14h10"/></svg>
+        <svg class="icon-mouse" viewBox="0 0 28 20"><rect x="8" y="1" width="12" height="18" rx="6"/><path d="M14 5v3"/></svg>
+      </span></h1>
 
     <nav role="tablist">
       <button type="button" role="tab" id="tabOutputs" aria-controls="panelOutputs" aria-selected="true">Outputs</button>
@@ -35,7 +39,8 @@
   </div></header>
 
   <main><div class="container">
-    <p id="notice" role="status" hidden></p>
+    <div id="notice" class="message" hidden><span id="noticeText" role="status"></span>
+      <button type="button" class="button button-clear" id="noticeClose">Close</button></div>
     <div id="warning" hidden>
       <h3>Oh, no!</h3>
       Unfortunately, your browser does not support WebHID or the Permissions Policy is blocking its usage. Please try Chromium
@@ -77,14 +82,15 @@
     <section role="tabpanel" id="panelLayouts" aria-labelledby="tabLayouts" hidden>
       <header class="save-bar">
         <h2>Layouts</h2>
-        <nav class="online" id="profiles" hidden>
+        <nav class="online" id="profiles">
           {% for i in range(4) %}
-          <button type="button" data-profile="{{ i }}">Profile {{ i + 1 }} <small></small></button>
+          <button type="button" data-profile="{{ i }}"><i></i>Profile {{ i + 1 }}</button>
           {% endfor %}
         </nav>
+        <span class="online" id="profileTip"><kbd>Left Ctrl</kbd> <kbd>Left Shift</kbd> <kbd id="profileKey">1</kbd></span>
         <div class="online">
           <span id="layoutStatus" role="status"></span>
-          <button type="button" class="button" id="profileUse" hidden>Use this one now</button>
+          <button type="button" class="button" id="profileUse">Use this one now</button>
           <button type="button" class="button button-primary" id="layoutSave">Save layout</button>
         </div>
       </header>
@@ -119,13 +125,12 @@
           <div class="fields">
             {% for item in status %}{% include "form.html" with context %}{% endfor %}
           </div>
-          <p class="update"><span id="updateStatus" role="status"></span> <a id="updateNews" target="_blank" rel="noopener" hidden>What's new</a></p>
+          <p class="update"><span id="updateStatus" role="status">New versions come from GitHub.</span> <a id="updateNews" target="_blank" rel="noopener" hidden>What's new</a>
+            <span id="updateManual" hidden><a id="updateFile">Download it</a>, press Left Shift + Right Shift + A, and copy it to the RPI-RP2 drive.</span></p>
           <progress id="updateProgress" max="1" value="0" aria-label="Firmware sent"></progress>
-          <p class="hint" id="updateManual" hidden>This board can't be updated from here yet: <a id="updateFile">download the file</a>, press Left Shift + Right Shift + A and copy it to the RPI-RP2 drive.</p>
           <div class="toolbar">
-            <button type="button" class="button button-primary" id="updateInstall" data-handler="installUpdateHandler" hidden></button>
-            <button type="button" class="button" data-handler="checkUpdateHandler">Check for updates</button>
             <button type="button" class="button" data-handler="readHandler">Read again</button>
+            <button type="button" class="button" id="updateButton" data-handler="updateHandler">Check for updates</button>
             <button type="button" class="button button-clear last" data-handler="wipeConfigHandler">Wipe config…</button>
           </div>
         </section>

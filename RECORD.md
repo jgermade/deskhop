@@ -399,3 +399,5 @@ Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro d
   - La otra placa la copia por el cable, como siempre.
   - Probado en la placa del teclado con dos compilaciones de prueba, la 0.84.2 y la 0.84.3 (no publicadas): se instala con el botón desde una página servida en `localhost`.
 - **Cursor lento y a tirones en los dos ordenadores**: no era el firmware. Llegaban 19 datos por segundo en vez de 100, con huecos múltiplos de 7,5 ms, el ritmo de la radio del ratón. Se arregló cambiando de canal el MX Ergo y volviendo.
+- **Nada desplaza a nada** (pedido por el usuario): los perfiles llevan un piloto de ancho fijo y su atajo al lado con `<kbd>`; los mensajes y avisos flotan abajo; los avisos de la disposición van sobre el dibujo; las opciones del salvapantallas se apagan en vez de ocultarse; un solo botón comprueba e instala. `tests/page/run.mjs` mide las posiciones antes y después.
+- La cabecera muestra un icono de teclado o de ratón en vez de la palabra.
