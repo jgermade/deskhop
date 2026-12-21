@@ -1,7 +1,7 @@
 {# templates/remap.html: key and mouse button remaps, see remap.js #}
 
-<div class="layout online" id="remaps">
-  <p class="layout-hint">Turn any key, mouse button, wheel movement or combination into another one. Click “Press it” and press them all together, or
+<section class="card online" id="remaps">
+  <p class="hint">Turn any key, mouse button, wheel movement or combination into another one. Click “Press it” and press them all together, or
     add them from the list. It detects the actual keys, no matter what they are remapped to.</p>
 
   <div id="captureBanner" role="status" hidden>
@@ -12,5 +12,7 @@
   <div id="remapList"></div>
   <div id="remapWarnings"></div>
 
-  <button type="button" class="button" id="remapAdd">Add remap</button>
-</div>
+  <div class="toolbar">
+    <button type="button" class="button" id="remapAdd">Add remap</button>
+  </div>
+</section>

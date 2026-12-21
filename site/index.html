@@ -5,45 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeskHopper: one keyboard and mouse, two computers</title>
 <meta name="description" content="Open source firmware that shares a keyboard and mouse between two computers, and lets the cursor cross between all their displays.">
+<link rel="icon" href="icon.svg">
 <style>
-:root { --ink: #1e2a33; --muted: #52636f; --line: #d7e5f0; --green: #4b8433; --blue: #2f6a97; }
+:root { color-scheme: dark; --bg: #0a0f24; --surface: #141b33; --raised: #1f2948; --line: #2d3959; --ink: #eef3fb; --muted: #a3b2cd; --cyan: #00e5ff; --green: #39ff14; --brand: linear-gradient(90deg, var(--cyan), var(--green)); }
 * { box-sizing: border-box; }
-body { margin: 0; color: var(--ink); background: #fff; font: 1.0625rem/1.6 system-ui, sans-serif; }
+body { margin: 0; color: var(--ink); background: var(--bg); font: 1.0625rem/1.6 system-ui, sans-serif; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem; }
-a { color: var(--blue); }
+a { color: var(--cyan); }
 h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
 h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); letter-spacing: -.02em; }
 h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
 h3 { font-size: 1.15rem; }
 p { max-width: 65ch; margin: .75rem 0 0; }
-header { border-bottom: 1px solid var(--line); }
-header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: 1rem; }
+header { background: var(--surface); border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: .8rem; }
 header nav { display: flex; gap: 1.5rem; }
-.name { font-size: 1.4rem; letter-spacing: -.02em; }
-.name span { color: var(--green); }
-.hero { padding: 4rem 0 0; background: #f4f8fb; border-bottom: 1px solid var(--line); }
+header nav a { color: var(--muted); text-decoration: none; }
+header nav a:hover { color: var(--ink); }
+.name { display: flex; align-items: center; gap: .7rem; font-size: 1.4rem; font-weight: 700; }
+.name img { height: 2.6rem; }
+.name span span { background: var(--brand); background-clip: text; color: transparent; }
+.hero { padding: 4rem 0 3rem; border-bottom: 1px solid var(--line); }
 .hero p { font-size: 1.2rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 1.75rem; }
-.button { padding: .7rem 1.3rem; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; }
-.button:hover { background: var(--green); }
-a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.button { padding: .7rem 1.3rem; border-radius: 7px; background: var(--brand); color: #06101c; font-weight: 600; text-decoration: none; }
+.button:hover { filter: brightness(1.12); }
+a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .desk { display: block; width: 100%; max-height: 480px; margin-top: 2.5rem; }
-.desk .k { fill: #dff2d3; stroke: var(--green); }
-.desk .m { fill: #d9e9f7; stroke: var(--blue); }
+.desk .k { fill: #193b30; stroke: var(--green); }
+.desk .m { fill: #113850; stroke: var(--cyan); }
 .desk rect { stroke-width: 4; }
-.desk text { font: 22px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
-.desk .path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 3 11; stroke-linecap: round; opacity: .55; }
-.desk .cursor { fill: var(--ink); stroke: #fff; stroke-width: 2.5; offset-path: path("M260 90 L260 390 L420 390 L420 200 L760 150 L1270 230"); offset-rotate: 0deg; offset-distance: 100%; animation: cross 9s ease-in-out infinite alternate; }
+.desk text { font: 600 24px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
+.desk .path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 3 11; stroke-linecap: round; opacity: .6; }
+.desk .cursor { fill: #fff; stroke: var(--bg); stroke-width: 2.5; offset-path: path("M260 90 L260 390 L420 390 L420 200 L760 150 L1270 230"); offset-rotate: 0deg; offset-distance: 100%; animation: cross 9s ease-in-out infinite alternate; }
 @keyframes cross { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @media (prefers-reduced-motion: reduce) { .desk .cursor { animation: none; } }
 section.wrap { padding-block: 4rem 0; }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 2rem 3rem; margin-top: 2rem; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin: 2rem 0 1.5rem; }
+.features > div { padding: 1.3rem 1.5rem 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .features p { color: var(--muted); }
 .table { overflow-x: auto; }
 table { width: 100%; margin-top: 1.5rem; border-collapse: collapse; }
 th, td { padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); text-align: left; }
 th { color: var(--muted); font-weight: 600; }
-kbd { padding: .1rem .45rem; border: 1px solid #b9c9d6; border-radius: 4px; background: #f4f8fb; font: inherit; font-size: .95em; white-space: nowrap; }
+kbd { padding: .1rem .45rem; border: 1px solid var(--line); border-radius: 5px; background: var(--raised); font: inherit; font-size: .95em; white-space: nowrap; }
 ol { max-width: 65ch; padding-left: 1.3rem; }
 li { margin-top: .6rem; }
 footer { margin-top: 4rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); }
@@ -52,7 +57,7 @@ footer { margin-top: 4rem; padding: 2rem 0 3rem; border-top: 1px solid var(--lin
 <body>
 
 <header><div class="wrap">
-  <div class="name">Desk<span>Hopper</span></div>
+  <div class="name"><img src="logo.svg" alt=""><span>Desk<span>Hopper</span></span></div>
   <nav>
     <a href="#install">Install</a>
     <a href="config/">Configure</a>

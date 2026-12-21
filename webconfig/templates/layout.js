@@ -248,15 +248,15 @@ function renderDesk() {
   const desk = el('desk');
   if (!drag) {
     const xs = displays.flatMap(d => [d.x, d.x + d.w]), ys = displays.flatMap(d => [d.y, d.y + d.h]);
-    deskView = displays.length ? [Math.min(...xs) - 150, Math.min(...ys) - 150, Math.max(...xs) - Math.min(...xs) + 300, Math.max(...ys) - Math.min(...ys) + 300] : [0, 0, 1000, 500];
+    deskView = displays.length ? [Math.min(...xs) - 90, Math.min(...ys) - 90, Math.max(...xs) - Math.min(...xs) + 180, Math.max(...ys) - Math.min(...ys) + 180] : [0, 0, 1000, 500];
   }
   desk.setAttribute('viewBox', deskView.join(' '));
 
   let svg = displays.map((d, i) => `<g data-i="${i}" class="out-${'ab'[d.out]}${d === selected ? ' selected' : ''}">
     <rect x="${d.x + 3}" y="${d.y + 3}" width="${d.w - 6}" height="${d.h - 6}" rx="8"/>
-    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 - 12}" font-size="38">${escapeHtml(d.name)}</text>
-    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 + 24}" font-size="22">${outName(d.out)} · ${diagonal(d)}"</text>
-    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 + 52}" font-size="22">${d.osW}×${d.osH}</text></g>`).join('');
+    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 - 28}" font-size="38">${escapeHtml(d.name)}</text>
+    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 + 12}" font-size="26">${outName(d.out)} · ${diagonal(d)}"</text>
+    <text x="${d.x + d.w / 2}" y="${d.y + d.h / 2 + 46}" font-size="26">${d.osW}×${d.osH}</text></g>`).join('');
 
   displays.forEach((a, i) => displays.slice(i + 1).forEach(b => {
     const e = sharedEdge(a, b, TOUCH);
@@ -272,26 +272,28 @@ function renderDesk() {
 function renderPanel() {
   const d = selected, panel = el('displayPanel');
   if (!d) {
-    panel.innerHTML = '<p class="layout-hint">No display selected.</p>';
+    panel.innerHTML = '<p class="hint">Click a display to edit it.</p>';
     el('osFields').innerHTML = '';
     return;
   }
   const p = osArrangement(d.out).get(d) || { x: 0, y: 0 }, isMain = d === mainOf(d.out);
   const number = (field, value, more = '') => `<input type="number" data-field="${field}" value="${value}" ${more}>`;
 
-  panel.innerHTML = `
-    <label>Name</label><input type="text" data-field="name" maxlength="${LAYOUT.nameLen}" value="${escapeHtml(d.name)}">
-    <label>Computer</label><select data-field="out">${[0, 1].map(o => `<option value="${o}"${o === d.out ? ' selected' : ''}>${outName(o)}</option>`).join('')}</select>
-    <label>Size (inches)</label>${number('inches', diagonal(d), 'min="5" max="100" step="0.1"')}
-    <label>Resolution (on MacOS, “Use as” in System Settings › Displays)</label>
-    <div class="layout-pair">${number('osW', d.osW, 'min="1" max="16000"')} × ${number('osH', d.osH, 'min="1" max="16000"')}</div>
-    <div><input type="checkbox" id="isMain" data-field="main"${isMain ? ' checked disabled' : ''}><label class="label-inline" for="isMain"> Main display of ${outName(d.out)}</label></div>
-    <button type="button" class="button button-clear" id="displayRemove">Remove display</button>`;
+  const field = (name, control, css = '') => `<div class="field ${css}"><label class="field-name" for="d-${name}">${name}</label>${control}</div>`;
+
+  panel.innerHTML = `<h3>${escapeHtml(d.name)}</h3><div class="fields">
+    ${field('Name', `<input type="text" id="d-Name" data-field="name" maxlength="${LAYOUT.nameLen}" value="${escapeHtml(d.name)}">`)}
+    ${field('Computer', `<select id="d-Computer" data-field="out">${[0, 1].map(o => `<option value="${o}"${o === d.out ? ' selected' : ''}>${outName(o)}</option>`).join('')}</select>`)}
+    ${field('Size', `${number('inches', diagonal(d), 'id="d-Size" min="5" max="100" step="0.1"')}<span class="field-help">In inches.</span>`)}
+    ${field('Resolution', `<div class="pair">${number('osW', d.osW, 'id="d-Resolution" min="1" max="16000"')} × ${number('osH', d.osH, 'aria-label="Height" min="1" max="16000"')}</div>
+      <span class="field-help">On MacOS, “Use as” in System Settings › Displays.</span>`)}
+    <label class="wide"><input type="checkbox" id="isMain" data-field="main"${isMain ? ' checked disabled' : ''}>Main display of ${outName(d.out)}</label></div>
+    <div class="toolbar"><button type="button" class="button" id="displayRemove">Remove display</button></div>`;
 
   el('osFields').innerHTML = isMain ? '' : `
-    <label>Position of ${escapeHtml(d.name)}, from the main display</label>
-    <div class="layout-pair">${number('osX', p.x, d.fixed ? '' : 'readonly')} , ${number('osY', p.y, d.fixed ? '' : 'readonly')}</div>
-    <div><input type="checkbox" id="isAuto" data-field="auto"${d.fixed ? '' : ' checked'}><label class="label-inline" for="isAuto"> Work it out from the desk</label></div>`;
+    <div class="field-name">Position of ${escapeHtml(d.name)}, from the main display</div>
+    <div class="pair">${number('osX', p.x, `aria-label="Horizontal" ${d.fixed ? '' : 'readonly'}`)} , ${number('osY', p.y, `aria-label="Vertical" ${d.fixed ? '' : 'readonly'}`)}</div>
+    <p><label><input type="checkbox" id="isAuto" data-field="auto"${d.fixed ? '' : ' checked'}>Work it out from the desk</label></p>`;
 }
 
 function renderPreview() {
@@ -300,7 +302,7 @@ function renderPreview() {
     if (pos.length < 2) return '';
     const x = Math.min(...pos.map(([, p]) => p.x)), y = Math.min(...pos.map(([, p]) => p.y));
     const w = Math.max(...pos.map(([, p]) => p.x + p.w)) - x, h = Math.max(...pos.map(([, p]) => p.y + p.h)) - y;
-    return `<label>${outName(o)}</label>
+    return `<div>${outName(o)}</div>
       <svg viewBox="${x - 40} ${y - 40} ${w + 80} ${h + 80}">${pos.map(([d, p]) => `<g class="out-${'ab'[o]}">
         <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="20"/>
         <text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 - 50}" font-size="150">${escapeHtml(d.name)}</text>
@@ -310,7 +312,7 @@ function renderPreview() {
 
 function renderChecks() {
   const { errors, warnings } = checkLayout();
-  el('layoutWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="layout-error">${escapeHtml(w)}</p>`).join('');
+  el('layoutWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="error">${escapeHtml(w)}</p>`).join('');
   el('layoutSave').disabled = errors.length > 0;
   el('layoutSave').title = errors[0] || '';
   el('layoutAdd').disabled = displays.length >= LAYOUT.maxDisplays;

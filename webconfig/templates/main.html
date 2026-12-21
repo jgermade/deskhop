@@ -11,12 +11,14 @@
   </style>
 
   <title>DeskHopper Config</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='290 -10 780 780'%3E%3Cpath fill='%2300c2a0' d='M730 52C830 75 890 150 902 213C965 212 1005 245 1030 305C1038 345 985 365 930 372C905 390 895 415 900 435C960 445 1015 468 1042 505C1056 530 1030 546 1003 535C965 510 920 497 870 495C825 496 788 478 776 428C774 455 782 474 795 487C740 492 680 484 625 490C628 465 622 440 607 425C618 500 570 592 420 600C405 642 385 682 355 705C328 722 300 705 310 680C342 640 358 600 372 555C400 546 430 535 437 505C440 480 435 460 437 437C405 438 387 410 388 385C390 350 420 334 440 342C455 350 458 362 459 375C500 325 560 290 625 290C690 290 740 310 790 305C820 300 832 275 828 252C760 240 680 205 636 118C740 108 820 150 872 222C850 165 800 130 742 112C732 90 728 70 730 52Z'/%3E%3C/svg%3E">
 </head>
 
 <body>
 
   <header class="top"><div class="container">
-    <h1>Desk<span>Hopper</span> <span id="deviceName">Config</span></h1>
+    <h1><svg viewBox="290 40 780 690" aria-hidden="true"><linearGradient id="brand"><stop stop-color="#00e5ff"/><stop offset="1" stop-color="#39ff14"/></linearGradient><path fill="url(#brand)" d="M730 52C830 75 890 150 902 213C965 212 1005 245 1030 305C1038 345 985 365 930 372C905 390 895 415 900 435C960 445 1015 468 1042 505C1056 530 1030 546 1003 535C965 510 920 497 870 495C825 496 788 478 776 428C774 455 782 474 795 487C740 492 680 484 625 490C628 465 622 440 607 425C618 500 570 592 420 600C405 642 385 682 355 705C328 722 300 705 310 680C342 640 358 600 372 555C400 546 430 535 437 505C440 480 435 460 437 437C405 438 387 410 388 385C390 350 420 334 440 342C455 350 458 362 459 375C500 325 560 290 625 290C690 290 740 310 790 305C820 300 832 275 828 252C760 240 680 205 636 118C740 108 820 150 872 222C850 165 800 130 742 112C732 90 728 70 730 52Z"/></svg>
+      <span>Desk<b>Hopper</b> <span id="deviceName">Config</span></span></h1>
 
     <nav role="tablist">
       <button type="button" role="tab" id="tabOutputs" aria-controls="panelOutputs" aria-selected="true">Outputs</button>
@@ -26,26 +28,26 @@
 
     <div class="top-device">
       <span id="connection" role="status">Not connected</span>
-      <button type="button" class="button" id="connectButton">Connect</button>
-      <button type="button" class="button button-outline" id="exitButton" hidden>Exit config mode</button>
+      <button type="button" class="button button-primary" id="connectButton">Connect</button>
+      <button type="button" class="button" id="exitButton" hidden>Exit config mode</button>
     </div>
   </div></header>
 
   <main><div class="container">
-    <blockquote id="warning" hidden>
+    <div id="warning" hidden>
       <h3>Oh, no!</h3>
       Unfortunately, your browser does not support WebHID or the Permissions Policy is blocking its usage. Please try Chromium
       (or Chrome if you have to). Apologies for the inconvenience, hopefully a cross-browser solution happens soon.
-    </blockquote>
+    </div>
 
     <section role="tabpanel" id="panelOutputs" aria-labelledby="tabOutputs">
       <header class="save-bar">
         <h2>Outputs</h2>
         <div class="online">
           <span id="layoutStatus" role="status"></span>
-          <button type="button" class="button" id="layoutSave">Save layout</button>
+          <button type="button" class="button button-primary" id="layoutSave">Save layout</button>
           <span id="settingsStatus" role="status"></span>
-          <button type="button" class="button" data-save-settings="settingsStatus">Save settings</button>
+          <button type="button" class="button button-primary" data-save-settings="settingsStatus">Save settings</button>
         </div>
       </header>
 
@@ -56,18 +58,18 @@
         <div class="column out-{{ 'ab'[loop.index0] }}">
           <section class="card output">
             <h3 data-output="{{ loop.index0 }}">Output {{ 'AB'[loop.index0] }}</h3>
-            {% for item in items %}
-              {% include "form.html" with context %}
-            {% endfor %}
+            <div class="fields">
+              {% for item in items %}{% include "form.html" with context %}{% endfor %}
+            </div>
           </section>
 
           {# Below the output they are plugged into, see showDevice() #}
           {% set items, name = [(keyboard, 'Keyboard'), (mouse, 'Mouse')][loop.index0] %}
           <section class="card" id="settings{{ name }}">
             <h3>{{ name }}</h3>
-            {% for item in items %}
-              {% include "form.html" with context %}
-            {% endfor %}
+            <div class="fields">
+              {% for item in items %}{% include "form.html" with context %}{% endfor %}
+            </div>
           </section>
         </div>
         {% endfor %}
@@ -79,7 +81,7 @@
         <h2>Remap keys and buttons</h2>
         <div class="online">
           <span id="remapStatus" role="status"></span>
-          <button type="button" class="button" id="remapSave">Save remaps</button>
+          <button type="button" class="button button-primary" id="remapSave">Save remaps</button>
         </div>
       </header>
 
@@ -91,27 +93,31 @@
         <h2>Device</h2>
         <div class="online">
           <span id="deviceStatus" role="status"></span>
-          <button type="button" class="button" data-save-settings="deviceStatus">Save settings</button>
+          <button type="button" class="button button-primary" data-save-settings="deviceStatus">Save settings</button>
         </div>
       </header>
 
       <div class="online two-columns">
         <section class="card">
           <h3>Firmware</h3>
-          {% for item in status %}
-            {% include "form.html" with context %}
-          {% endfor %}
-          <button type="button" class="button button-outline" data-handler="readHandler">Read again</button>
-          <button type="button" class="button button-clear" data-handler="wipeConfigHandler">Wipe config…</button>
+          <div class="fields">
+            {% for item in status %}{% include "form.html" with context %}{% endfor %}
+          </div>
+          <div class="toolbar">
+            <button type="button" class="button" data-handler="readHandler">Read again</button>
+            <button type="button" class="button button-clear last" data-handler="wipeConfigHandler">Wipe config…</button>
+          </div>
         </section>
 
         <section class="card">
           <h3>Boards</h3>
-          {% for item in device %}
-            {% include "form.html" with context %}
-          {% endfor %}
-          <button type="button" class="button button-outline" data-handler="blinkHandler">Blink this one</button>
-          <button type="button" class="button button-outline" data-handler="blinkBothHandler">Blink both</button>
+          <div class="fields">
+            {% for item in device %}{% include "form.html" with context %}{% endfor %}
+          </div>
+          <div class="toolbar">
+            <button type="button" class="button" data-handler="blinkHandler">Blink this one</button>
+            <button type="button" class="button" data-handler="blinkBothHandler">Blink both</button>
+          </div>
         </section>
       </div>
     </section>
@@ -122,7 +128,7 @@
       <h4 id="confirmTitle"></h4>
       <ul id="confirmList"></ul>
       <button class="button" value="cancel" autofocus>Cancel</button>
-      <button class="button button-outline" value="yes" id="confirmYes"></button>
+      <button class="button" value="yes" id="confirmYes"></button>
     </form>
   </dialog>
 

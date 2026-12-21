@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/logo.svg">
+  <img src="site/logo-light.svg" alt="" width="160">
+</picture>
+
 # DeskHopper
 
 [![Build](https://github.com/jgermade/deskhopper/actions/workflows/build.yml/badge.svg)](https://github.com/jgermade/deskhopper/actions/workflows/build.yml)

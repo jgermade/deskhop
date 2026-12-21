@@ -340,3 +340,11 @@ Compilada, sin instalar.
 - 0.81.2 instalada en la placa del teclado el 21-12-2026 a las 15:12; falta confirmar que la del ratón la copió por el cable.
 - Renombrado a DeskHopper: página, unidad (`DESKHOPPER`), nombres USB, `deskhopper.uf2` y README. Se mantienen los avisos de autoría y el VID/PID del proyecto original.
 - Las dos workflows comparten `.github/actions/build`. `misc/release.py` calcula la versión, comprueba el `.uf2` (tamaño, suma, versión y página) y monta la web. La página de configuración se publica también en `config/`.
+
+### 0.81.4: identidad visual
+
+Compilada, sin instalar.
+
+- Estilo oscuro a partir de la propuesta del usuario: verde `#39FF14` para la salida del teclado y cian `#00E5FF` para la del ratón; se intercambian con los cables. Un borde blanco marca dónde se cruza al otro ordenador; uno discontinuo, entre monitores del mismo.
+- La liebre está calcada de la imagen del usuario en SVG (`site/logo.svg`, `logo-light.svg` para fondos claros e `icon.svg`).
+- `style.css` deja de incluir Milligram; la página comprimida ocupa menos que antes.

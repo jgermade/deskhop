@@ -36,7 +36,7 @@ function isValidBlock(bytes, magic) {
 
 function showStatus(id, text, isError = false) {
   el(id).textContent = text;
-  el(id).className = isError ? 'layout-error' : '';
+  el(id).className = isError ? 'error' : '';
 }
 
 async function waitFor(condition, ms) {

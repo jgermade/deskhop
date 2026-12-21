@@ -160,19 +160,19 @@ function renderRemaps() {
     const active = capture && capture.remap === r && capture.side === side;
     return `<div class="remap-combo" data-side="${side}">
       <div class="remap-name">${active ? 'Press it now…' : escapeHtml(comboName(r[side])) || (side === 'to' ? 'Nothing' : '—')}</div>
-      <button type="button" class="button button-outline" data-do="capture"${active ? ' disabled' : ''}>Press it</button>
+      <button type="button" class="button" data-do="capture"${active ? ' disabled' : ''}>Press it</button>
       <select data-do="add" aria-label="Add a key"><option value="">Add…</option>${all}</select>
       ${isEmpty(r[side]) ? '' : '<button type="button" class="button button-clear" data-do="clear">Clear</button>'}</div>`;
   };
 
   el('remapList').innerHTML = remaps.map((r, i) => `<div class="remap" data-i="${i}">
     ${combo(r, i, 'from')}<div class="remap-arrow">→</div>${combo(r, i, 'to')}
-    <div><select data-do="outputs" aria-label="Where">${[[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]]
+    <div class="remap-where"><select data-do="outputs" aria-label="Where">${[[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]]
       .map(([v, n]) => `<option value="${v}"${v === r.outputs ? ' selected' : ''}>${n}</option>`).join('')}</select>
     <button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button></div></div>`).join('');
 
   const { errors, warnings } = checkRemaps();
-  el('remapWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="layout-error">${escapeHtml(w)}</p>`).join('');
+  el('remapWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="error">${escapeHtml(w)}</p>`).join('');
   el('remapSave').disabled = errors.length > 0;
   el('remapSave').title = errors[0] || '';
   el('remapAdd').disabled = remaps.length >= KEYMAP.maxRules;

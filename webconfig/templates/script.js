@@ -135,6 +135,7 @@ function showDevice() {
   columns[isConnected ? outputNames.indexOf('mouse') : 1].append(el('settingsMouse'));
 
   document.body.classList.toggle('is-connected', isConnected);
+  document.body.classList.toggle('keyboard-on-b', outputNames[1] === 'keyboard');
   el('connection').textContent = isConnected ? 'Connected' : 'Not connected';
   el('connectButton').hidden = isConnected;
   el('exitButton').hidden = !isConnected;
@@ -288,7 +289,7 @@ async function valueChangedHandler(element) {
 /* The absolute range is the same for both axes but displays are wider than tall, so moving the
    same distance takes 16:9 more vertically. The firmware corrects it for each display. */
 async function speedChangedHandler(element) {
-  const vertical = element.form.y;
+  const vertical = element.closest('.field').querySelector('[type=hidden]');
   vertical.value = Math.round(element.value * 16 / 9);
   await valueChangedHandler(element);
   await valueChangedHandler(vertical);

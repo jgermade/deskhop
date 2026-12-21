@@ -1,26 +1,29 @@
 {# templates/layout.html: display layout editor, see layout.js #}
 
-<div class="layout online" id="layout">
-  <h3>Display layout</h3>
-  <p class="layout-hint">Drag the displays to match your desk, so their edges touch where the cursor should cross. Click one to edit it.
-    Arrow keys move it 1 mm, with Shift 10 mm.</p>
+<section class="card layout online" id="layout">
+  <div class="card-head">
+    <h3>Display layout</h3>
+    <p class="hint">Make the edges touch where the cursor should cross. Drag, or use the arrow keys: 1 mm, with Shift 10 mm.</p>
+  </div>
 
   <svg id="desk" tabindex="0"></svg>
 
-  <div class="layout-cols">
+  <div id="layoutWarnings"></div>
+
+  <div class="toolbar">
+    <button type="button" class="button" id="layoutAdd">Add display</button>
+    <button type="button" class="button" id="layoutDetect">Detect this computer's</button>
+    <button type="button" class="button button-clear last" id="layoutReset">Reset layout…</button>
+  </div>
+
+  <div class="two-columns">
     <div id="displayPanel"></div>
     <details>
       <summary>Check against MacOS</summary>
-      <p class="layout-hint">Only needed if the cursor gets stuck between two displays of the same computer. This is how
+      <p class="hint">Only needed if the cursor gets stuck between two displays of the same computer. This is how
         System Settings › Displays should look. Small differences don't matter, the cursor follows the desk above.</p>
       <div id="osFields"></div>
       <div id="osPreview"></div>
     </details>
   </div>
-
-  <div id="layoutWarnings"></div>
-
-  <button type="button" class="button" id="layoutAdd">Add display</button>
-  <button type="button" class="button button-outline" id="layoutDetect">Detect this computer's</button>
-  <button type="button" class="button button-clear layout-reset" id="layoutReset">Reset layout…</button>
-</div>
+</section>
