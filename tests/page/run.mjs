@@ -72,6 +72,8 @@ try {
   await cmd('Page.addScriptToEvaluateOnNewDocument', {source: fs.readFileSync(path.join(HERE, 'mock.js'), 'utf8')});
   await cmd('Page.navigate', {url: page});
   await sleep(1500);
+  // FONT: con otra letra los textos ocupan otro ancho
+  if (process.env.FONT) await ev(`document.body.style.fontFamily=${JSON.stringify(process.env.FONT)}`);
   ck(await ev(`!!document.getElementById('desk')`), 'la pagina comprimida se abre');
   ck(await ev(
          `document.title+'|'+el('connection').textContent+'|'+document.querySelector('[data-output="0"]').textContent`) ===

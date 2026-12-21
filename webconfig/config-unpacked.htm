@@ -40,6 +40,10 @@ h4 { font-size: 1rem; }
 /* Controls */
 button, input, select { font: inherit; color: inherit; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.3rem; padding: .3rem .9rem; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); cursor: pointer; white-space: nowrap; }
+/* Its text changes: always as wide as the longest one */
+[data-longest] { flex-direction: column; }
+[data-longest]::after { content: attr(data-longest); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+#layoutReset { align-items: flex-end; }
 .button:hover { border-color: var(--muted); }
 .button:disabled { opacity: .45; cursor: default; }
 .button-primary { border-color: transparent; background: #c14a24; color: #fff; font-weight: 600; }
@@ -118,7 +122,6 @@ h4.wide { margin-top: .3rem; padding-top: 1.1rem; border-top: 1px solid var(--li
 @media (max-width: 40rem) { #profiles button { padding-inline: .5rem; } }
 #profileTip { flex: 1; white-space: nowrap; }
 #profileKey { min-width: 1.6rem; text-align: center; }
-#layoutReset { min-width: 9.2rem; justify-content: flex-end; }
 #profileTip kbd { padding: .1rem .45rem; border-bottom-width: 2px; border-radius: 5px; color: var(--ink); font-size: .85rem; }
 .hint { color: var(--muted); }
 .error { margin-top: .7rem; }
@@ -162,7 +165,6 @@ details > * + * { margin-top: .8rem; }
 /* Nothing else should be sent during an update */
 body:not(.is-updating) #updateProgress { visibility: hidden; }
 .update { min-height: 3em; margin: 1rem 0 0; }
-#updateButton { min-width: 10rem; }
 .card a { color: #1c6571; }
 #updateProgress { display: block; width: 100%; accent-color: var(--orange); }
 .is-updating .online button, .is-updating #exitButton { pointer-events: none; opacity: .5; }
@@ -918,7 +920,7 @@ body:not(.is-updating) #updateProgress { visibility: hidden; }
   <div class="toolbar">
     <button type="button" class="button" id="layoutAdd">Add display</button>
     <button type="button" class="button" id="layoutDetect">Detect this computer's</button>
-    <button type="button" class="button button-clear last" id="layoutReset">Reset layout…</button>
+    <button type="button" class="button button-clear last" id="layoutReset" data-longest="Delete profile…">Reset layout…</button>
   </div>
 
   <div class="two-columns">
@@ -1023,7 +1025,7 @@ body:not(.is-updating) #updateProgress { visibility: hidden; }
           <progress id="updateProgress" max="1" value="0" aria-label="Firmware sent"></progress>
           <div class="toolbar">
             <button type="button" class="button" data-handler="readHandler">Read again</button>
-            <button type="button" class="button" id="updateButton" data-handler="updateHandler">Check for updates</button>
+            <button type="button" class="button" id="updateButton" data-longest="Check for updates" data-handler="updateHandler">Check for updates</button>
             <button type="button" class="button button-clear last" data-handler="wipeConfigHandler">Wipe config…</button>
           </div>
         </section>
