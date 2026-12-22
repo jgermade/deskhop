@@ -32,6 +32,7 @@ int main(void) {
         [5] = {.exec = &process_uart_tx_task,     .frequency = _TOP()},      // | Check if there are any packets to send over UART
         [6] = {.exec = &access_task,              .frequency = _HZ(100)},    // | Let the config page in, or out if it's no longer used
         [7] = {.exec = &update_task,              .frequency = _HZ(100)},    // | Install the firmware sent by the config page
+        [8] = {.exec = &wake_host_task,           .frequency = _HZ(20)},     // | The other board asks us to wake our computer up
     };                                                                       // `----- then go back and repeat forever
     const int NUM_TASKS = ARRAY_SIZE(tasks_core0);
 
@@ -66,6 +67,7 @@ void core1_main() {
         [5] = {.exec = &firmware_upgrade_task,   .frequency = _HZ(4000)},    // | Send firmware to the other board if needed
         [6] = {.exec = &heartbeat_output_task,   .frequency = _HZ(1)},       // | Output periodic heartbeats
         [7] = {.exec = &remap_task,              .frequency = _HZ(500)},     // | Release or repeat remapped wheel movements
+        [8] = {.exec = &presence_task,           .frequency = _HZ(20)},      // | Tell the other board if our computer is there
     };                                                                       // `----- then go back and repeat forever
     const int NUM_TASKS = ARRAY_SIZE(tasks_core1);
 

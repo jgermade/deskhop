@@ -57,6 +57,7 @@ typedef struct {
     int off_until;
     bool dead;
     long copies;
+    uint16_t other_version;
 } device_t;
 static device_t B[2], *cur;
 static uint64_t now;
@@ -103,6 +104,7 @@ static bool is_updating(device_t *s) {
     return false;
 }
 static void release_all_keys(device_t *s) {}
+static void handle_host_state(device_t *s, uint16_t v) {} /* src/presence.c, not about copying */
 static uint32_t crc32_iter(uint32_t c, uint8_t b) {
     c ^= b;
     for (int i = 0; i < 8; i++)

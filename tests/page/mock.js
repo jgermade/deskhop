@@ -43,7 +43,14 @@
     85: 1,
     86: 0,
     87: 0,
-    88: 0
+    88: 0,
+    89: 0,
+    90: 5,
+    91: 5,
+    92: 0,
+    93: 1,
+    94: 3,
+    95: 0
   };
   const crc = b => {
     let c = ~0;
@@ -143,6 +150,7 @@
     }
     if (type === 10) window.__wiped = (window.__wiped || 0) + 1;
     if (type === 19) window.__reboots = (window.__reboots || 0) + 1;
+    if (type === 20 && d[0] in vals) emit(20, [d[0], ...u32(vals[d[0]])]);
     if (type === 22)
       for (const k in vals) emit(20, [Number(k), ...u32(vals[k])]);
     if (type === 21) (window.__set ||= [{}, {}])[n][d[0]] = d[1] | d[2] << 8 | d[3] << 16 | d[4] << 24;

@@ -135,8 +135,14 @@ Diseño en `RECORD.md`.
 
 ## Inercia en el scroll (pedido el 21-12-2026)
 
-- [ ] Versión de prueba, después de la 0.85.0: tras un impulso rápido de la rueda, la placa sigue mandando pasos cada vez más espaciados. Se frena al girar al revés, hacer clic o cambiar de ordenador. Opción en Mouse, apagada de serie.
+- [x] Tras un impulso rápido de la rueda, la placa sigue mandando pasos cada vez más espaciados (`src/inertia.c`). Se frena al girar al revés, hacer clic, pulsar una tecla, llevar el cursor lejos o cambiar de ordenador. Tres barras en Mouse (duración, detección y velocidad), la opción de que el clic que la para no haga nada más, y una lista y una gráfica para probarla sin guardar.
+- [ ] Probarla en los dos Macs con la 0.85.2 de prueba, y elegir los valores de serie.
 - [ ] Ver cómo se lleva con el suavizado de macOS: los pasos son enteros, y los finos (*Resolution Multiplier*) no van bien ahí según Ploopy.
+
+## Ordenadores que no están (pedido el 22-12-2026)
+
+- [x] No cruzar a un ordenador dormido o apagado; despertarlo al empujar; pasar al otro si se apaga el activo.
+- [ ] Probarlo en la mesa en los dos sentidos (0.85.7 de prueba): apagar, dormir y desconectar cada Mac, y arrancar con uno apagado.
 
 ## Fase 5 · Documentación
 

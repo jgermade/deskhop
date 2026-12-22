@@ -68,6 +68,8 @@ static void capture(device_t *state, const input_state_t *in) {
 #define WHEEL_DELAY_US  (300 * 1000) /* Holding something remapped to the wheel keeps on scrolling */
 #define WHEEL_REPEAT_US (80 * 1000)
 
+#define INERTIA_DISTANCE 3000 /* Moving the cursor this far stops it, 32767 is the whole display */
+
 #define WHEEL_BIT(key)   (1 << ((key) - WHEEL_UP))
 #define WHEEL_VERTICAL   (WHEEL_BIT(WHEEL_UP) | WHEEL_BIT(WHEEL_DOWN))
 #define WHEEL_HORIZONTAL (WHEEL_BIT(WHEEL_LEFT) | WHEEL_BIT(WHEEL_RIGHT))
@@ -215,6 +217,11 @@ static void update_host(device_t *state, bool from_keyboard, mouse_report_t *rep
 
 /* Keys held on all keyboards, on their way to our computer */
 void send_keyboard_to_host(device_t *state, const hid_keyboard_report_t *report) {
+    /* E.g. holding Ctrl or Cmd while scrolling zooms on many programs */
+    if (report->modifier != state->remap.held.modifiers
+        || memcmp(report->keycode, state->remap.held.keys, sizeof(report->keycode)) != 0)
+        inertia_stop(&state->remap.inertia);
+
     state->remap.held.modifiers = report->modifier;
     memcpy(state->remap.held.keys, report->keycode, sizeof(report->keycode));
 
@@ -229,6 +236,21 @@ static void release_wheel(device_t *state, uint8_t directions) {
     update_host(state, false, NULL);
 }
 
+/* Only what our computer gets as scrolling counts, not what a remap turned into something else */
+static void update_inertia(device_t *state, const mouse_report_t *report) {
+    remap_state_t *remap = &state->remap;
+
+    if (state->gaming_mode || remap_capturing(state)) {
+        inertia_stop(&remap->inertia);
+    } else if (report->wheel) {
+        inertia_wheel(&remap->inertia, report->wheel, &state->config.inertia, time_us_32());
+        remap->wheel_x = report->x;
+        remap->wheel_y = report->y;
+    } else if (abs(report->x - remap->wheel_x) > INERTIA_DISTANCE
+               || abs(report->y - remap->wheel_y) > INERTIA_DISTANCE)
+        inertia_stop(&remap->inertia);
+}
+
 /* Mouse report on its way to our computer */
 void send_mouse_to_host(device_t *state, const mouse_report_t *original) {
     mouse_report_t report = *original;
@@ -237,9 +259,12 @@ void send_mouse_to_host(device_t *state, const mouse_report_t *original) {
 
     /* These only push the cursor to another display and say nothing about the buttons */
     if (report.mode == RELATIVE && !state->gaming_mode && (state->layout_active || is_mac)) {
+        inertia_stop(&state->remap.inertia);
         queue_mouse_report(&report, state);
         return;
     }
+
+    report.buttons = inertia_buttons(&state->remap.inertia, report.buttons, &state->config.inertia);
 
     if (report.mode == ABSOLUTE) {
         state->remap.x              = report.x;
@@ -269,10 +294,16 @@ void send_mouse_to_host(device_t *state, const mouse_report_t *original) {
 
     state->remap.held.buttons = report.buttons;
     update_host(state, false, &report);
+    update_inertia(state, &report);
 }
 
 /* Nobody tells us when the wheel stops */
 void remap_task(device_t *state) {
+    const int8_t notch = inertia_step(&state->remap.inertia, &state->config.inertia, time_us_32());
+
+    if (notch)
+        send_mouse(state, state->remap.sent.buttons, WHEEL_BIT(notch > 0 ? WHEEL_UP : WHEEL_DOWN));
+
     if ((state->remap.wheel_held & WHEEL_VERTICAL) && is_time(state->remap.wheel_until[0]))
         release_wheel(state, WHEEL_VERTICAL);
 
@@ -293,6 +324,7 @@ void remap_release(device_t *state) {
 
     state->remap.wheel_held = 0;
     state->remap.wheel_sent = 0;
+    inertia_stop(&state->remap.inertia);
     memset(&state->remap.held, 0, sizeof(state->remap.held));
     memset(&state->remap.sent, 0, sizeof(state->remap.sent));
     reset_engine(state);

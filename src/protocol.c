@@ -68,6 +68,15 @@ const field_map_t api_field_map[] = {
     { 82, true,  UINT8,  1, offsetof(device_t, relative_mouse) },
     { 83, false, UINT8,  1, offsetof(device_t, config.gaming_mode_default) },
     { 84, false, UINT8,  1, offsetof(device_t, config.led_mode) },
+    { 89, false, UINT8,  1, offsetof(device_t, config.inertia.duration) },
+    { 90, false, UINT8,  1, offsetof(device_t, config.inertia.detection) },
+    { 91, false, UINT8,  1, offsetof(device_t, config.inertia.speed) },
+    { 92, false, UINT8,  1, offsetof(device_t, config.inertia.click) },
+
+    /* Is each computer there? See presence.h */
+    { 93, true,  UINT8,  1, offsetof(device_t, host_sent) },
+    { 94, true,  UINT8,  1, offsetof(device_t, other_host_now) },
+    { 95, true,  UINT16, 2, offsetof(device_t, other_version) },
 
     { 85, true,  UINT8,  1, offsetof(device_t, has_keyboard) },
     { 86, true,  UINT8,  1, offsetof(device_t, board_role) },

@@ -31,6 +31,8 @@ STATUS_ = [
     FormField(79, "Running FW checksum", None, {}, "uint32", elem="hex_info"),
 ]
 
+INERTIA = "only-with-inertia"
+
 MOUSE_ = [
     FormField(77, "Jump Threshold", 0, {"min": 0, "max": 3000}, "uint16", "range",
               help="How hard to push against the edge to cross to the other computer, 0 crosses right away."),
@@ -40,6 +42,17 @@ MOUSE_ = [
               help="Start in gaming mode: the cursor doesn't cross to the other computer."),
     FormField(71, "Force Mouse Boot Mode", None, {}, "uint8", "checkbox",
               help="A simpler protocol, only for mice that don't work otherwise."),
+
+    FormField(1004, "Scroll Inertia", elem="heading"),
+    FormField(89, "Duration", 0, {"min": 0, "max": 10}, "uint8", "range", css="inertia-duration",
+              help="How long it keeps on scrolling after a quick flick of the wheel, 0 turns it off."),
+    FormField(90, "Detection", 5, {"min": 1, "max": 10}, "uint8", "range", css=INERTIA,
+              help="How easily it starts. Lower it if it starts when you don't want to."),
+    FormField(91, "Speed", 5, {"min": 1, "max": 10}, "uint8", "range", css=INERTIA,
+              help="How fast it starts, 5 is as fast as you turned the wheel."),
+    FormField(92, "A Click Only Stops It", None, {}, "uint8", "checkbox", css=INERTIA + " wide",
+              help="While it scrolls on its own, the click that stops it doesn't reach the page. Otherwise it stops and clicks."),
+    FormField(1005, "Try it", elem="wheel_test"),
 ]
 
 KEYBOARD_ = [

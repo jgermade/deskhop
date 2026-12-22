@@ -7,6 +7,13 @@
 
 {% if item.elem == "heading" %}
 <h4 class="wide">{{ item.name }}</h4>
+{% elif item.elem == "wheel_test" %}
+{# See wheel.js #}
+<div class="wide wheel-test">
+  <div id="wheelList" tabindex="0" role="region" aria-label="Scroll here to try it"></div>
+  <figure><canvas id="wheelGraph" width="600" height="220"></canvas>
+    <figcaption class="field-help">Flick the wheel over the list. Each bar is what this computer gets.</figcaption></figure>
+</div>
 {% else %}
 <label class="field {{ item.css }}{% if item.elem in ['range', 'speed'] %} wide{% endif %}">
   {% if item.elem == "checkbox" %}
@@ -17,7 +24,7 @@
     <span class="field-name">{{ item.name }}</span>
 
     {% if item.elem in ["range", "speed"] %}
-      {{ api(item, 'range') }} min="{{ item['values'].min }}" max="{{ item['values'].max }}"
+      {{ api(item, 'range') }} min="{{ item['values'].min }}" max="{{ item['values'].max }}" value="{{ item.default }}"
         oninput="this.closest('.field').querySelector('output').value=this.value" onchange="{{ 'speed' if item.elem == 'speed' else 'value' }}ChangedHandler(this)">
       {% if item.elem == "speed" %}
       <input class="api" type="hidden" data-type="{{ item.type }}" data-key="{{ key + 1 }}">

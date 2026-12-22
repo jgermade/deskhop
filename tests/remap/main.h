@@ -7,6 +7,8 @@
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #include "protocol.h"
 #include "keymap.h"
+#include "inertia.h"
+#include <stdlib.h>
 typedef struct {
     input_state_t held; // Held right now, before remapping
     input_state_t sent; // What our computer thinks is held
@@ -20,6 +22,8 @@ typedef struct {
     uint32_t wheel_until[2]; // ... at this time, vertical and horizontal
     uint8_t wheel_sent;      // Directions we are scrolling to because of a remap
     uint32_t wheel_next;     // ... and when to do it again
+    inertia_t inertia;
+    int16_t wheel_x, wheel_y;
 
     input_state_t seen;      // Last state, to know if there is something new to capture
     volatile bool capturing; // The config page is waiting for a combination
@@ -47,6 +51,7 @@ typedef struct {
         struct {
             int os;
         } output[2];
+        inertia_settings_t inertia;
     } config;
     keymap_t keymap;
     volatile bool keymap_active;

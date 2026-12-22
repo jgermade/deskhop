@@ -70,6 +70,8 @@ set(COMMON_SOURCES
   ${SRC_DIR}/profiles.c
   ${SRC_DIR}/keymap.c
   ${SRC_DIR}/remap.c
+  ${SRC_DIR}/inertia.c
+  ${SRC_DIR}/presence.c
   ${SRC_DIR}/access.c
   ${SRC_DIR}/update.c
   ${SRC_DIR}/tasks.c

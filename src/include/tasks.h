@@ -24,6 +24,12 @@
 
 void firmware_upgrade_task(device_t *);
 void heartbeat_output_task(device_t *);
+uint16_t config_mode_seconds_left(device_t *);
+uint16_t usb_frame_number(void);
+void send_heartbeat(device_t *, bool wake);
+void handle_host_state(device_t *, uint16_t);
+void presence_task(device_t *);
+void wake_host_task(device_t *);
 void kick_watchdog_task(device_t *);
 void led_blinking_task(device_t *);
 void led_sync_task(device_t *);

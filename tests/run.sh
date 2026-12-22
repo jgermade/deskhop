@@ -9,8 +9,11 @@ trap 'rm -rf "$OUT"' EXIT
 CC=${CC:-cc}
 FLAGS="-O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 
-remap() { $CC $FLAGS -Itests/remap -Isrc/include tests/remap/remap.c src/keymap.c src/remap.c -o "$OUT/remap" && "$OUT/remap"; }
-swap()  { $CC $FLAGS -Itests/remap -Isrc/include tests/remap/swap.c src/keymap.c src/remap.c -o "$OUT/swap" && "$OUT/swap"; }
+remap() { $CC $FLAGS -Itests/remap -Isrc/include tests/remap/remap.c src/keymap.c src/remap.c src/inertia.c -o "$OUT/remap" && "$OUT/remap"; }
+swap()  { $CC $FLAGS -Itests/remap -Isrc/include tests/remap/swap.c src/keymap.c src/remap.c src/inertia.c -o "$OUT/swap" && "$OUT/swap"; }
+inertia() { $CC $FLAGS -Itests/remap -Isrc/include tests/remap/inertia.c src/keymap.c src/remap.c src/inertia.c -o "$OUT/inertia" && "$OUT/inertia"; }
+
+presence() { $CC $FLAGS -Itests/presence -Isrc/include tests/presence/presence.c src/presence.c -o "$OUT/presence" && "$OUT/presence"; }
 
 layout() { $CC $FLAGS -Itests/layout -Isrc/include tests/layout/layout.c src/mouse.c src/layout.c -lm -o "$OUT/layout" && "$OUT/layout"; }
 
@@ -37,7 +40,7 @@ page() {
         && "$OUT/check_keymap" "$OUT/keymap.bin"
 }
 
-TESTS=("${@:-remap swap layout profiles access update copy page}")
+TESTS=("${@:-remap swap inertia presence layout profiles access update copy page}")
 read -ra TESTS <<< "${TESTS[*]}"
 
 pids=()
