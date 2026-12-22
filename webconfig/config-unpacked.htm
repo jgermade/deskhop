@@ -1098,6 +1098,9 @@ body:not(.is-updating) #updateProgress { visibility: hidden; }
 
   <div class="toolbar">
     <button type="button" class="button" id="remapAdd">Add remap</button>
+    <button type="button" class="button" id="remapExport">Export</button>
+    <button type="button" class="button" id="remapImport">Import</button>
+    <input type="file" id="remapFile" accept=".json,application/json" hidden>
   </div>
   <div id="remapWarnings"></div>
 </section>
@@ -3036,6 +3039,33 @@ async function readRemaps() {
   renderRemaps();
 }
 
+/* ------------------------------------------------------------------ JSON */
+
+/* Same numbers as the device: mods and buttons are bit masks, keys are HID usages. The names are just for people. */
+function exportRemaps(list) {
+  const combo = c => ({ mods: c.mods, buttons: c.buttons, keys: [...c.keys] });
+  return JSON.stringify({ deskhopper: 'remaps', version: 1, remaps: list.map(r =>
+    ({ name: `${comboName(r.from)} -> ${comboName(r.to) || 'Nothing'}`, from: combo(r.from), to: combo(r.to), outputs: r.outputs })) }, null, 2);
+}
+
+function importRemaps(text) {
+  const json = JSON.parse(text), list = Array.isArray(json) ? json : json?.remaps;
+  if (!Array.isArray(list)) throw Error('It has no remaps.');
+
+  const byte = n => Number.isInteger(n) && n >= 0 && n < 256;
+  const combo = c => {
+    const keys = c?.keys || [];
+    if (!c || !byte(c.mods ?? 0) || !byte(c.buttons ?? 0) || !Array.isArray(keys) || keys.length > KEYMAP.maxKeys || !keys.every(k => byte(k) && k))
+      throw Error('A remap has a key that is not valid.');
+    return { mods: c.mods ?? 0, buttons: c.buttons ?? 0, keys: [...new Set(keys)] };
+  };
+  return list.map(r => {
+    const outputs = r.outputs ?? 3;
+    if (![1, 2, 3].includes(outputs)) throw Error('Outputs has to be 1, 2 or 3 (both).');
+    return { from: combo(r.from), to: combo(r.to), outputs };
+  });
+}
+
 /* --------------------------------------------------------------- Capture */
 
 /* The device tells us what is pressed and keeps it from the computer, so things like Cmd+Q can
@@ -3256,6 +3286,38 @@ el('remapAdd').addEventListener('click', () => {
   remaps.push(editing = { from: emptyCombo(), to: emptyCombo(), outputs: 3 });
   renderRemaps();
 });
+
+el('remapExport').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([exportRemaps(remaps)], { type: 'application/json' }));
+  link.download = 'deskhopper-remaps.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+el('remapImport').addEventListener('click', () => el('remapFile').click());
+el('remapFile').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) addImported(await file.text());
+});
+
+/* Adds them after the ones there are, the same one twice is skipped. Nothing is saved until Save. */
+function addImported(text) {
+  let list;
+  try { list = importRemaps(text); } catch (error) {
+    return showStatus('remapStatus', `Could not import it: ${error instanceof SyntaxError ? 'it is not JSON.' : error.message}`, true);
+  }
+  const same = (a, b) => sameCombo(a.from, b.from) && sameCombo(a.to, b.to) && a.outputs === b.outputs;
+  const added = list.filter((r, i) => !remaps.some(o => same(o, r)) && !list.slice(0, i).some(o => same(o, r)));
+  if (remaps.length + added.length > KEYMAP.maxRules) return showStatus('remapStatus', `Up to ${KEYMAP.maxRules} remaps.`, true);
+
+  stopCapture();
+  editing = null;
+  remaps.push(...added);
+  renderRemaps();
+  showStatus('remapStatus', added.length ? `Added ${added.length}, save them to keep them.` : 'They were all there already.');
+}
 
 el('remapSave').addEventListener('click', () => writeBlock(BLOCK.keymap, encodeRemaps(remaps), 'remapStatus'));
   </script>

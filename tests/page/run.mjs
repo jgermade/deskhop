@@ -435,6 +435,21 @@ try {
   }
   ck(await ev(`remaps.length===__r.length-1&&remaps[0]===__r[1]`), 'el icono quita su remapeo');
   await ev(`remaps=__r;renderRemaps()`);
+  {
+    const json = await ev(`exportRemaps(remaps)`);
+    ck(JSON.parse(json).remaps.length === 4 && /"name": "Left Ctrl \+ C -> Left Cmd\/Win \+ C"/.test(json), 'exporta JSON: ' + json.slice(0, 120));
+    await ev(`addImported(${JSON.stringify(json)})`);
+    ck(await ev(`remaps.length`) === 4 && /already/.test(await ev(`el('remapStatus').textContent`)), 'importar lo mismo no duplica');
+    const swap = JSON.stringify({remaps: [{from: {keys: [100]}, to: {keys: [53]}, outputs: 1}, {from: {keys: [53]}, to: {keys: [100]}, outputs: 1}]});
+    await ev(`addImported(${JSON.stringify(swap)})`);
+    ck(await ev(`remaps.length`) === 6 && await ev(`remaps[4].from.keys[0]===100&&remaps[4].to.keys[0]===53&&remaps[5].outputs===1`)
+       && /Added 2/.test(await ev(`el('remapStatus').textContent`)), 'importa y anade al final');
+    for (const bad of ['{', '{"remaps":[{"from":{"keys":[300]}}]}', '{"remaps":[{"from":{"keys":[4]},"outputs":5}]}', '{}']) {
+      await ev(`addImported(${JSON.stringify(bad)})`);
+      ck(await ev(`remaps.length`) === 6 && /Could not import/.test(await ev(`el('remapStatus').textContent`)), 'rechaza ' + bad);
+    }
+    await ev(`remaps=__r;renderRemaps()`);
+  }
   await cmd('Emulation.setDeviceMetricsOverride', {width: 1700, height: 900, deviceScaleFactor: 1, mobile: false});
   ck(await ev(
          `(()=>{const c=[...document.querySelectorAll('.container')].map(e=>e.getBoundingClientRect());return c.length===2&&c.every(r=>r.width===1200&&r.x===c[0].x)&&document.querySelector('.top').offsetWidth===document.documentElement.clientWidth})()`),
