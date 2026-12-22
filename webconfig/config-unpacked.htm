@@ -182,7 +182,7 @@ kbd { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line);
 .layout line { stroke: var(--ink); stroke-width: 5; stroke-dasharray: 12 10; pointer-events: none; }
 .layout line.remote { stroke-width: 12; stroke-dasharray: none; }
 .layout .has-cursor rect { stroke-width: 9; }
-#deskCursor { fill: var(--ink); stroke: var(--surface); stroke-width: 3; pointer-events: none; }
+#deskCursor { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
 .pair { display: flex; align-items: center; gap: .5rem; }
 summary { width: fit-content; cursor: pointer; }
 details > * + * { margin-top: .8rem; }
@@ -2967,7 +2967,7 @@ function renderCursor() {
 
   desk.querySelector(`g[data-i="${displays.indexOf(d)}"]`)?.classList.add('has-cursor');
   const x = d.x + d.w * cursorAt.x / 32767, y = d.y + d.h * cursorAt.y / 32767;
-  desk.insertAdjacentHTML('beforeend', `<path id="deskCursor" d="M${x} ${y}v44l11-10 9 20 8-4-9-19h15z"/>`);
+  desk.insertAdjacentHTML('beforeend', `<path id="deskCursor" d="M${x} ${y}v22l5.5-5 4.5 10 4-2-4.5-9.5h7.5z"/>`);
 }
 
 function handleCursorReport(data) {

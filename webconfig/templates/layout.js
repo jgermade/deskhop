@@ -519,7 +519,7 @@ function renderCursor() {
 
   desk.querySelector(`g[data-i="${displays.indexOf(d)}"]`)?.classList.add('has-cursor');
   const x = d.x + d.w * cursorAt.x / 32767, y = d.y + d.h * cursorAt.y / 32767;
-  desk.insertAdjacentHTML('beforeend', `<path id="deskCursor" d="M${x} ${y}v44l11-10 9 20 8-4-9-19h15z"/>`);
+  desk.insertAdjacentHTML('beforeend', `<path id="deskCursor" d="M${x} ${y}v22l5.5-5 4.5 10 4-2-4.5-9.5h7.5z"/>`);
 }
 
 function handleCursorReport(data) {
