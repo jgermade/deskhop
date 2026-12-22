@@ -56,7 +56,7 @@ main { padding-bottom: 4rem; }
 .top { --raised: #323b47; --line: #4a5563; --ink: #f1f3f6; --muted: #b3bcc8; position: sticky; top: 0; z-index: 5; background: #20262e; color: var(--ink); }
 .top .container { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.8rem; }
 .top h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; }
-.top h1 svg { width: 2.6rem; height: 2.4rem; }
+.top h1 svg { width: 3.2rem; height: 2.4rem; }
 .top h1 b { color: #45b3c2; }
 #home { display: flex; align-items: center; gap: .6rem; color: inherit; text-decoration: none; }
 #deviceName { width: 2.1rem; height: 1.5rem; color: var(--muted); }
