@@ -575,6 +575,9 @@ void process_mouse_report(uint8_t *raw_report, int len, uint8_t itf, hid_interfa
         return;
     }
 
+    if (values.move_x || values.move_y)
+        state->mouse_moved_at = time_us_32() | 1;
+
     if (state->layout_active && !state->gaming_mode) {
         process_mouse_with_layout(state, &values);
         return;

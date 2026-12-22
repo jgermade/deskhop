@@ -458,11 +458,15 @@ void handle_capture_msg(uart_packet_t *packet, device_t *state) {
 /* The config page wants to see the cursor move. It asks both of us, only the board with the mouse
    knows where it is. */
 void handle_cursor_msg(uart_packet_t *packet, device_t *state) {
+    const bool was_watched = state->cursor_watched;
+
     state->cursor_watched_at = time_us_32();
     state->cursor_watched    = packet->data[0];
 
-    /* Send it again, even if it hasn't moved */
-    memset(state->cursor_sent, 0xFF, sizeof(state->cursor_sent));
+    /* A new page doesn't know where it is, send it even if it hasn't moved. Not when it's renewed:
+       if both boards have a mouse, the one that isn't moving would take the cursor back. */
+    if (!was_watched)
+        memset(state->cursor_sent, 0xFF, sizeof(state->cursor_sent));
 }
 
 /* The other board has the mouse, pass it on to our config page */

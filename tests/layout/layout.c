@@ -296,7 +296,19 @@ int main(void) {
     layout_t u = user();
     printf("validate=%d\n", layout_validate(&u));
     start(&u);
+    step(0, 0, 1);
+    step(0, 0, 0);
+    {
+        int ok = S->mouse_moved_at == 0;
+        printf("%s  hacer clic no cuenta como mover el cursor\n", ok ? "ok" : "FALLO");
+        fails += !ok;
+    }
     mv(0, 1000, 0);
+    {
+        int ok = S->mouse_moved_at != 0;
+        printf("%s  moverlo si, el cursor del Layouts sale de esta placa\n", ok ? "ok" : "FALLO");
+        fails += !ok;
+    }
     CK("Arzopa", "bajar del DELL");
     mv(0, -1200, 0);
     CK("DELL", "subir");

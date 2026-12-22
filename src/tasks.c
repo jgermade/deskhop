@@ -293,7 +293,9 @@ void packet_receiver_task(device_t *state) {
 
 /* Where the cursor is, for the config page, see handle_cursor_msg */
 void cursor_task(device_t *state) {
-    if (!state->cursor_watched || !state->mouse_connected)
+    /* Only the board whose mouse moves the cursor knows where it is. The other one may think it has
+       a mouse too, many keyboards have a mouse interface, but its position would be an old one. */
+    if (!state->cursor_watched || !state->mouse_connected || !state->mouse_moved_at)
         return;
 
     if (time_us_32() - state->cursor_watched_at > CAPTURE_TIMEOUT_US) {

@@ -199,6 +199,7 @@ typedef struct {
 
     bool cursor_watched;         // The config page shows where the cursor is, see cursor_task
     uint32_t cursor_watched_at;  // ... it asked this long ago
+    uint32_t mouse_moved_at;     // ... our mouse last moved the cursor, 0 = never. A keyboard can look like a mouse too
     uint8_t cursor_sent[6];      // ... and this is what we told it last time
 
     queue_t hid_queue_out; // Queue that stores outgoing hid messages

@@ -48,6 +48,7 @@ typedef struct {
 typedef struct {
     config_t config;
     int16_t pointer_x, pointer_y, mouse_buttons;
+    uint32_t mouse_moved_at;
     uint8_t active_output;
     bool mouse_zoom, switch_lock, relative_mouse, gaming_mode, tud_connected;
     uint64_t last_activity[2];
