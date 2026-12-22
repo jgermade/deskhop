@@ -79,6 +79,7 @@ try {
          `document.title+'|'+el('connection').textContent+'|'+document.querySelector('[data-output="0"]').textContent`) ===
          'DeskHopper Config|Not connected|Output A',
      'cabecera sin conectar');
+  ck(await ev(`document.querySelector('#home path').getAttribute('fill')+'|'+getComputedStyle(document.querySelector('#home b')).color`) === '#f0714a|rgb(69, 179, 194)', 'el conejo de un color y Hopper del otro');
   ck(await ev(`el('home').target`) === '', 'sin conectar, el logo en la misma pestana');
   await shot('0-sin-conectar');
   await ev(`el('connectButton').click()`);
