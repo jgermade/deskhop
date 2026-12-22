@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.6)
 ## A board only copies the firmware from the other one if this is higher than its own.
 set(VERSION_MAJOR 0)
 set(VERSION_MINOR 86)
-set(VERSION_PATCH 3)
+set(VERSION_PATCH 4)
 
 ## Release Type Selection
 option(DH_DEBUG "Build a debug version" OFF)
