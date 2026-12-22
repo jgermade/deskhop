@@ -10,6 +10,7 @@
  */
 
 #include "main.h"
+#include "presence.h"
 #include <math.h>
 
 #define MACOS_SWITCH_MOVE_X 10
@@ -291,6 +292,10 @@ void do_screen_switch(device_t *state, int direction) {
             if (state->mouse_buttons)
                 return;
 
+            /* Asleep or off, it would be lost there */
+            if (!can_cross_to(state, 1 - state->active_output))
+                return;
+
             switch_to_another_pc(state, output, 1 - state->active_output, direction);
         }
         /* If here, this output has multiple desktops and we are not on the main one */
@@ -448,8 +453,10 @@ static bool leave_monitor(device_t *state, enum layout_side_e side, int overshoo
         set_pointer_on_side(state, opposite_side(side), target.pos);
     }
 
-    /* Same rules as in do_screen_switch: not while dragging, and only if you mean it */
-    else if (!state->mouse_buttons && overshoot > state->config.jump_threshold)
+    /* Same rules as in do_screen_switch: not while dragging, only if you mean it, and only if that
+       computer is there */
+    else if (!state->mouse_buttons && overshoot > state->config.jump_threshold
+             && can_cross_to(state, layout->monitors[target.monitor].output))
         cross_remote(state, side, &target);
 
     else

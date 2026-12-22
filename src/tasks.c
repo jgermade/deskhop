@@ -139,7 +139,7 @@ void screensaver_task(device_t *state) {
 }
 
 /* The other board needs to know, so both leave config mode at the same time */
-static uint16_t config_mode_seconds_left(device_t *state) {
+uint16_t config_mode_seconds_left(device_t *state) {
     const uint64_t now = time_us_64();
 
     if (!state->config_mode_active || now > state->config_mode_timer)
@@ -169,16 +169,7 @@ void heartbeat_output_task(device_t *state) {
         reset_usb_boot(1 << PICO_DEFAULT_LED_PIN, 0);
 #endif
 
-    uart_packet_t packet = {
-        .type = HEARTBEAT_MSG,
-        .data16 = {
-            [0] = state->_running_fw.version,
-            [1] = config_mode_seconds_left(state),
-            [2] = state->active_output,
-        },
-    };
-
-    queue_try_add(&global_state.uart_tx_queue, &packet);
+    send_heartbeat(state, false);
 }
 
 

@@ -10,6 +10,7 @@
  */
 
 #include "main.h"
+#include "hardware/structs/usb.h"
 #include "hid_report.h"
 
 _Static_assert(MAX_DEVICES <= CFG_TUH_DEVICE_MAX,
@@ -126,6 +127,11 @@ void tud_hid_set_report_cb(uint8_t instance,
 
     /* Always send to the other one, so it is aware of the change */
     send_value(leds, KBD_SET_REPORT_MSG);
+}
+
+/* It stops when nobody is there, see presence.c */
+uint16_t usb_frame_number(void) {
+    return usb_hw->sof_rd & USB_SOF_RD_BITS;
 }
 
 /* Invoked when device is mounted */

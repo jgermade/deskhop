@@ -1,5 +1,6 @@
 /* The real mouse code against a model of two computers with MacOS */
 #include "main.h"
+#include "presence.h"
 #include <stdio.h>
 #include <math.h>
 #include <stddef.h>
@@ -290,6 +291,7 @@ static layout_t rnd(void) {
         }
     }
 }
+void do_screen_switch(device_t *, int);
 int main(void) {
     layout_t u = user();
     printf("validate=%d\n", layout_validate(&u));
@@ -354,6 +356,55 @@ int main(void) {
     mv(0, 4000, 0);
     CK("DELL", "switch_lock");
     S->switch_lock = 0;
+    /* Un ordenador no esta. El raton va en la placa 1, la del Samsung: decide ella para los dos */
+    S->other_host = HOST_AWAKE;
+    S->other_seen_at = now_us;
+    S->host_now = HOST_OFF;
+    mv(4000, 0, 0);
+    CK("DELL", "el de la placa del raton, apagado: no cruza a el");
+    S->host_now = HOST_ASLEEP;
+    S->wake_ours = 0;
+    mv(4000, 0, 0);
+    CK("DELL", "dormido: tampoco");
+    printf("%s ... pero lo despierta\n", S->wake_ours && !S->wake_other ? "ok   " : "FALLA");
+    fails += !S->wake_ours || S->wake_other;
+    S->host_now = HOST_AWAKE;
+    mv(600, 0, 0);
+    CK("Samsung", "despierto: cruza");
+    S->other_host = HOST_OFF;
+    S->other_seen_at = now_us;
+    mv(-4000, 0, 0);
+    CK("Samsung", "el otro, apagado: no vuelve");
+    S->other_host = HOST_AWAKE;
+    S->other_seen_at = now_us;
+    now_us += 3000000;
+    mv(-4000, 0, 0);
+    CK("Samsung", "la otra placa callada: tampoco");
+    S->other_host = HOST_UNKNOWN;
+    S->other_seen_at = 0;
+    S->wake_other = S->wake_ours = 0;
+    mv(-4000, 0, 0);
+    CK("DELL", "version antigua, que no dice nada: cruza como siempre");
+    S->host_now = HOST_UNKNOWN;
+    /* y sin disposicion, con el cruce de toda la vida */
+    {
+        device_t w = *S;
+        S->layout_active = 0;
+        for (int target = 0; target < 2; target++)
+            for (int gone = 0; gone < 2; gone++) {
+                S->active_output = 1 - target;
+                S->mouse_buttons = 0;
+                S->other_seen_at = now_us;
+                S->host_now = target == 1 && gone ? HOST_OFF : HOST_AWAKE;
+                S->other_host = target == 0 && gone ? HOST_OFF : HOST_AWAKE;
+                do_screen_switch(S, S->config.output[1 - target].pos == LEFT ? RIGHT : LEFT);
+                const int ok = (S->active_output == target) == !gone;
+                printf("%s sin disposicion, hacia %d %s\n", ok ? "ok   " : "FALLA", target, gone ? "apagado: se queda" : "encendido: cruza");
+                fails += !ok;
+            }
+        qh = qt = 0;
+        *S = w;
+    }
     mv(0, -4000, 0);
     int n = sent;
     mv(0, -400, 0);

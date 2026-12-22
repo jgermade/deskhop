@@ -79,13 +79,14 @@ try {
          `document.title+'|'+el('connection').textContent+'|'+document.querySelector('[data-output="0"]').textContent`) ===
          'DeskHopper Config|Not connected|Output A',
      'cabecera sin conectar');
+  ck(await ev(`el('home').target`) === '', 'sin conectar, el logo en la misma pestana');
   await shot('0-sin-conectar');
   await ev(`el('connectButton').click()`);
   await sleep(1800);
   ck(await ev(`displays.map(d=>d.name).join()`) === 'A1,B1,B2',
      'sin disposicion guardada parte de los ajustes: ' + await ev(`displays.map(d=>d.name).join()`));
   ck(await ev(
-         `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]')].map(e=>e.textContent)].join('|')`) ===
+         `[document.title,el('connection').textContent,el('connectButton').hidden,...[...document.querySelectorAll('[data-output]:not(dt)')].map(e=>e.textContent)].join('|')`) ===
          'DeskHopper keyboard|Connected|true|Output keyboard|Output mouse',
      'cabecera conectada: ' + await ev(`document.title`));
   ck(await ev(`document.querySelector('.icon-keyboard').getBoundingClientRect().width>0&&!document.querySelector('.icon-mouse').getBoundingClientRect().width&&el('deviceName').title.endsWith('keyboard')`), 'icono del teclado');
@@ -127,6 +128,32 @@ try {
   {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('7b-opciones', r);
+  }
+  {
+    // la inercia: se envia al soltar la barra, y la zona de prueba no mueve la pagina
+    ck(await ev(`document.querySelectorAll('.only-with-inertia[inert]').length`) === 3, 'apagada, sus ajustes no se pueden tocar');
+    ck(await ev(`(()=>{const i=document.querySelector('[data-key="89"]');i.value=6;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return i.max})()`) === '10' &&
+       (await sleep(50), await ev(`[__set[0][89],__set[1][89]].join()`)) === '6,6' && !await ev(`document.querySelectorAll('.only-with-inertia[inert]').length`), 'la inercia se envia a las dos placas al soltar la barra');
+    await ev(`el('wheelList').scrollIntoView({block:'center'})`);
+    await sleep(150);
+    const [x, y, top] = JSON.parse(await ev(`(()=>{const r=el('wheelList').getBoundingClientRect();return JSON.stringify([r.x+40,r.y+40,scrollY])})()`));
+    const drawn = () => ev(`(()=>{const c=el('wheelGraph');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v).length})()`);
+    ck(await drawn() === 0, 'la grafica empieza vacia');
+    let wait = 20;
+    for (let i = 0; i < 16; i++) {
+      await cmd('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY: Math.max(12, 200 - i * 12)});
+      await sleep(i < 7 ? 20 : wait += 8);
+    }
+    await sleep(200);
+    ck(await ev(`el('wheelList').scrollTop`) > 500 && await ev(`scrollY`) === top, 'la rueda mueve la lista, no la pagina');
+    ck(await drawn() > 1000, 'y la dibuja');
+    png('19-inercia', await cmd('Page.captureScreenshot', {format: 'png'}));
+    await cmd('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY: -30000});
+    await sleep(300);
+    await cmd('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY: -300});
+    await sleep(200);
+    ck(await ev(`el('wheelList').scrollTop`) === 0 && await ev(`scrollY`) === top, 'ni al llegar al principio');
+    ck(await ev(`el('home').href+'|'+el('home').target`) === 'https://jgermade.github.io/deskhopper/|_blank', 'el logo lleva a la web, en otra pestana si esta conectado');
   }
   await ev(`el('settingsMouse').scrollIntoView()`);
   await sleep(150);
@@ -476,6 +503,34 @@ try {
     const r = await cmd('Page.captureScreenshot', {format: 'png'});
     png('11-permiso', r);
   }
+  {
+    // la animacion, en varios momentos, y despues con las teclas de verdad
+    const at = async (n, ms) => {
+      await ev(`document.getAnimations().forEach(a=>{a.pause();a.currentTime=${ms}})`);
+      png(n, await cmd('Page.captureScreenshot', {format: 'png', clip: {x: 370, y: 270, width: 560, height: 400, scale: 1}}));
+    };
+    await at('18-teclado-1', 0);
+    await at('18-teclado-2', 1100);
+    ck(await ev(`document.querySelectorAll('.shift').length===2&&document.querySelectorAll('.keyboard > rect').length===59`), 'el teclado tiene los dos Shift');
+    const key = (type, code) => cmd('Input.dispatchKeyEvent', {type, code, key: 'Shift', windowsVirtualKeyCode: 16, modifiers: 8});
+    const live = () => ev(`keyboard.getAttribute('class')+'|'+document.querySelectorAll('.is-down').length`);
+    const bar = () => ev(`(()=>{const b=document.querySelector('.hold-bar'),r=b.getBoundingClientRect(),d=b.firstElementChild.getBoundingClientRect();return Math.round((d.right-r.left)/r.width*100)})()`);
+    const size = await ev(`el('accessDialog').getBoundingClientRect().height`);
+    await key('keyDown', 'ShiftLeft');
+    ck(await live() === 'keyboard is-live|1' && await bar() === 0, 'al pulsar uno, se hunde ese');
+    png('18-teclado-3', await cmd('Page.captureScreenshot', {format: 'png', clip: {x: 370, y: 270, width: 560, height: 400, scale: 1}}));
+    await key('keyDown', 'ShiftRight');
+    await sleep(500);
+    ck(await live() === 'keyboard is-live is-holding|2' && await ev(`el('accessDialog').getBoundingClientRect().height`) === size, 'con los dos, sin mover nada');
+    { const b = await bar(); ck(b > 25 && b < 95, `la barra avanza: ${b} %`); }
+    await at('18-teclado-4', 600);
+    await ev(`document.getAnimations().forEach(a=>a.play())`);
+    await sleep(700);
+    ck(await bar() === 100, 'y llega al final en un segundo');
+    await key('keyUp', 'ShiftLeft');
+    await key('keyUp', 'ShiftRight');
+    ck(await live() === 'keyboard|0' && await bar() === 0, 'al soltarlos vuelve a empezar');
+  }
   await ev(`document.querySelector('#accessDialog [value=cancel]').click()`);
   await sleep(200);
   ck(!(await open()) && !(await ev(`__dev.opened`)), 'cancelar desconecta');
@@ -519,6 +574,10 @@ try {
   await sleep(50);
   ck((await st()).startsWith('Could not reach GitHub') && !await ev(`canInstall`), 'sin conexion lo dice: ' + await st());
   const device = () => ev(`JSON.stringify([...document.querySelectorAll('#panelDevice button,#panelDevice input,#panelDevice .card')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round).join()}))`);
+  ck(await ev(`[host0,host1,otherVersion].map(e=>e.textContent).join('|')`) === 'Off|On|Not heard from', 'que ordenadores estan: ' + await ev(`[host0,host1,otherVersion].map(e=>e.textContent).join('|')`));
+  await ev(`__vals[94]=1;__vals[95]=PAGE_VERSION;dispatchEvent(new Event('pointerdown'))`);
+  await sleep(2300);
+  ck(await ev(`[host0,host1,otherVersion].map(e=>e.textContent).join('|')`) === 'On|On|' + await ev(`versionName(PAGE_VERSION)`), 'y se actualiza solo: ' + await ev(`[host0,host1,otherVersion].map(e=>e.textContent).join('|')`));
   const rest = await device();
   await ev(`__publish('9.9.9',PAGE_VERSION)`);
   await tap('updateHandler');

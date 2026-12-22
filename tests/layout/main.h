@@ -55,6 +55,10 @@ typedef struct {
     queue_t mouse_queue;
     layout_t layout;
     uint8_t current_monitor[2]; uint8_t monitor_known;
+    volatile uint8_t other_host;
+    volatile uint64_t other_seen_at;
+    volatile bool wake_other, wake_ours;
+    uint8_t host_now;
     volatile bool layout_active, keymap_active;
     queue_t kbd_queue;
 } device_t;

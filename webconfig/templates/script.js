@@ -140,6 +140,7 @@ function showDevice() {
   columns[isConnected ? outputNames.indexOf('mouse') : 1].append(el('settingsMouse'));
 
   document.body.classList.toggle('is-connected', isConnected);
+  el('home').target = isConnected ? '_blank' : ''; /* Leaving would disconnect, and lose what isn't saved */
   document.body.classList.toggle('keyboard-on-b', outputNames[1] === 'keyboard');
   el('connection').textContent = isConnected ? 'Connected' : 'Not connected';
   el('connectButton').hidden = isConnected;
@@ -207,6 +208,19 @@ async function askAccess(title) {
   if (!isAllowed) await disconnect();
   return isAllowed;
 }
+
+/* The keyboard on the dialog follows the actual keys, when they get here */
+const heldShifts = new Set(), keyboard = document.querySelector('.keyboard');
+
+function showShifts() {
+  for (const key of keyboard.querySelectorAll('.shift')) key.classList.toggle('is-down', heldShifts.has(key.dataset.code));
+  keyboard.classList.toggle('is-live', heldShifts.size > 0);
+  keyboard.classList.toggle('is-holding', heldShifts.size > 1);
+}
+addEventListener('keydown', event => { if (event.key === 'Shift' && el('accessDialog').open) { heldShifts.add(event.code); showShifts(); } });
+addEventListener('keyup', event => { if (heldShifts.delete(event.code)) showShifts(); });
+for (const [target, type] of [[window, 'blur'], [el('accessDialog'), 'close']])
+  target.addEventListener(type, () => { heldShifts.clear(); showShifts(); });
 
 /* Returns true if the report was about the permission */
 function handleAccessReport(data) {
@@ -350,6 +364,7 @@ async function handleInputReport(event) {
 
   deviceValues[key] = event.data.getUint32(4, true);
   updateElement(key, event);
+  if (key >= 93 && key <= 95) showHosts();
 }
 
 async function rebootHandler() {
@@ -384,6 +399,23 @@ async function speedChangedHandler(element) {
   await valueChangedHandler(vertical);
 }
 
+/* Is each computer there? What this board says, and what it heard from the other one. Refreshed
+   while somebody looks at it, without keeping the permission open forever. */
+const HOST_STATES = ['Doesn\'t say (older firmware)', 'On', 'Asleep or off', 'Off'];
+let lastTouchedAt = 0;
+
+function showHosts() {
+  const here = thisOutput(), mine = deviceValues[93], other = deviceValues[94], version = deviceValues[95] & 0xffff;
+  el(`host${here}`).textContent = mine in HOST_STATES ? HOST_STATES[mine] : '?';
+  el(`host${1 - here}`).textContent = other in HOST_STATES ? HOST_STATES[other] : '?';
+  el('otherVersion').textContent = version ? versionName(version) : 'Not heard from';
+}
+for (const type of ['pointerdown', 'keydown', 'pointermove']) addEventListener(type, () => { lastTouchedAt = Date.now(); });
+setInterval(() => {
+  if (isAllowed && !el('panelDevice').hidden && Date.now() - lastTouchedAt < 60000)
+    for (const key of [93, 94, 95]) sendReport(packetType.getValMsg, [key]);
+}, 2000);
+
 /* Its other settings only make sense when it's enabled */
 function showScreensaver(select) {
   select.closest('.output').querySelectorAll('.only-with-screensaver').forEach(field => { field.inert = !Number(select.value); });
@@ -392,6 +424,14 @@ document.querySelectorAll('.screensaver-mode select').forEach(select => {
   select.addEventListener('input', () => showScreensaver(select));
   showScreensaver(select);
 });
+
+const inertiaDuration = document.querySelector('.inertia-duration input');
+
+function showInertia() {
+  document.querySelectorAll('.only-with-inertia').forEach(field => { field.inert = !Number(inertiaDuration.value); });
+}
+inertiaDuration.addEventListener('input', showInertia);
+showInertia();
 
 async function saveHandler(statusId) {
   const elements = document.querySelectorAll('.api');

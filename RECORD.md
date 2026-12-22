@@ -401,3 +401,19 @@ Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro d
 - **Cursor lento y a tirones en los dos ordenadores**: no era el firmware. Llegaban 19 datos por segundo en vez de 100, con huecos múltiplos de 7,5 ms, el ritmo de la radio del ratón. Se arregló cambiando de canal el MX Ergo y volviendo.
 - **Nada desplaza a nada** (pedido por el usuario): los perfiles llevan un piloto de ancho fijo y su atajo al lado con `<kbd>`; los mensajes y avisos flotan abajo; los avisos de la disposición van sobre el dibujo; las opciones del salvapantallas se apagan en vez de ocultarse; un solo botón comprueba e instala. `tests/page/run.mjs` mide las posiciones antes y después.
 - La cabecera muestra un icono de teclado o de ratón en vez de la palabra.
+
+### 0.85.0 (21-12-2026)
+
+- Publicada con `release.yml` a la primera, tras ensayarla en una copia. Es la primera que se puede instalar con el botón de la página.
+
+### Sin publicar
+
+- El diálogo del permiso dibuja un teclado con los dos Shift hundiéndose para invitar a pulsarlos. Al pulsarlos de verdad se ponen en verde, y una barra se llena durante el segundo que hay que mantenerlos (pedido por el usuario). También sale al instalar una versión.
+- Inercia en el scroll: `src/inertia.c`, ajustes 89 a 92, guardados detrás de la suma de comprobación: ahí las demás versiones escriben ceros, que valen por los de serie, y no se pierde nada al subir ni al bajar de versión. Funciona en la placa del ordenador activo, sobre lo que de verdad le llega como rueda, y no en modo juego. Prueba nueva `inertia`. La 0.85.1 de prueba tenía solo la duración; tras probarla, el usuario pidió detección, velocidad y pararla con un clic.
+- El logo enlaza a la web; conectado, en otra pestaña, para no perder la conexión ni lo que esté sin guardar.
+- **El cursor no se pierde en un ordenador que no está** (pedido por el usuario): cada placa dice en el latido si su ordenador está despierto, dormido o apagado (`src/presence.c`), y lo repite en cuanto cambia. Un lado compartido con un ordenador dormido o apagado hace de borde; empujar contra él despierta al dormido. Si se apaga el ordenador activo, o su placa se queda sin corriente, el cursor pasa al otro a los pocos segundos. Con una placa de una versión anterior, que no lo dice, todo sigue como antes. Pruebas: `presence` y casos nuevos en `layout`. Suspendido y apagado con corriente en el USB se ven igual.
+- En la 0.85.2 no detectaba un Mac apagado: al apagarse resetea el bus, y eso no cambia `tud_connected` (solo cambia al desenchufar) pero sí `tud_mounted()`. Device muestra ahora cómo ve cada placa a los dos ordenadores y la versión de la otra placa (campos 93 a 95, de solo lectura), y se refresca cada 2 s mientras alguien mira.
+- La 0.85.3 de prueba no apareció en el USB del Mac keyboard la primera vez. Instalada de nuevo con el mismo código y `DISABLE_FW_UPGRADE` a 1, arrancó bien. La causa no se conoce: pudo ser puntual, o depender de la copia entre placas, que era la única diferencia.
+- El cursor se quita una sola vez a un ordenador apagado, y nunca en los primeros 5 s tras arrancar: si el usuario vuelve con el atajo, se respeta.
+- `tud_mounted()` tampoco bastaba: con el cable del ordenador fuera y la placa alimentada por otro lado, seguía diciendo que sí (TinyUSB fuerza la detección de VBUS en el RP2040). Ahora se mira si avanza el número de trama del USB, que un ordenador encendido manda cada milisegundo. Dormido y desconectado se ven igual, así que si se usa el ratón o el teclado y no despierta en 5 s, cuenta como apagado.
+- El cruce lo decide la placa del ratón, y preguntaba siempre por el ordenador de la otra placa: con el suyo desconectado, dejaba cruzar a él. Ahora pregunta por el de destino (`can_cross_to`). La prueba tenía el mismo error.

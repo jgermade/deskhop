@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include "flash.h"
 #include "keymap.h"
+#include "inertia.h"
 #include "layout.h"
 #include "packet.h"
 #include "screen.h"
@@ -99,9 +100,14 @@ typedef struct {
     uint8_t profile; /* Layout profile in use */
     uint8_t _reserved;
 
-    // Keep checksum at the end of the struct
+    // Don't move it, or the saved settings would be lost
     uint32_t checksum;
+
+    // Added later. The rest of the page was saved as zeros, see load_config
+    inertia_settings_t inertia;
 } config_t;
+
+_Static_assert(offsetof(config_t, checksum) == 132, "The settings saved by other versions have to stay where they are");
 
 
 typedef struct {
@@ -117,6 +123,8 @@ typedef struct {
     uint32_t wheel_until[2]; // ... at this time, vertical and horizontal
     uint8_t wheel_sent;      // Directions we are scrolling to because of a remap
     uint32_t wheel_next;     // ... and when to do it again
+    inertia_t inertia;
+    int16_t wheel_x, wheel_y; // Where was the cursor the last time the wheel moved
 
     input_state_t seen;      // Last state, to know if there is something new to capture
     volatile bool capturing; // The config page is waiting for a combination
@@ -165,6 +173,22 @@ typedef struct {
     layout_t layout;                      // Copy of the one in use, if layout_active is set
     uint8_t current_monitor[NUM_SCREENS]; // Monitor the cursor is on, for each output
     uint8_t monitor_known;                // Bitmask, outputs where that's not just a guess
+
+    volatile uint8_t other_host;     // One of host_state_e, see presence.h
+    volatile uint64_t other_seen_at; // ... last heartbeat from the other board
+    uint8_t host_now;                // Ours
+    uint8_t host_sent;               // ... and what we said about it
+    uint16_t usb_frame;              // Last USB frame from our computer
+    uint64_t frame_at;               // ... when did it change
+    uint64_t wake_try_at;            // Somebody is using it and it's still asleep
+    uint8_t other_host_now;          // What we think of the other one, for the config page
+    uint16_t other_version;          // Firmware of the other board, from its heartbeat
+    volatile bool wake_other;        // The cursor pushed against the border of a computer that is asleep
+    volatile bool wake_ours;         // The other board asks to wake ours up
+    uint64_t woken_at;               // ... last time we tried
+    uint32_t wake_sent_at;           // When did we ask for the other one
+    bool took_cursor;                // We already took it from a computer that is still off
+    uint32_t other_off_since;        // When we found out that the computer we are using is off
     volatile bool layout_active;          // True if we have a valid layout
 
     keymap_t keymap;                      // Key remaps, used if keymap_active is set

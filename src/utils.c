@@ -93,6 +93,8 @@ void load_config(device_t *state) {
     /* On any condition failing, we fall back to default config */
     if (magic_header_fail || checksum_fail || version_fail)
         memcpy(running_config, &default_config, sizeof(config_t));
+
+    inertia_check_settings(&running_config->inertia);
 }
 
 static void write_block(device_t *state, const uint8_t *address, const void *block) {

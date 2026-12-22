@@ -506,6 +506,9 @@ void handle_heartbeat_msg(uart_packet_t *packet, device_t *state) {
     uint16_t other_running_version = packet->data16[0];
     uint16_t other_config_seconds  = packet->data16[1];
 
+    handle_host_state(state, packet->data16[3]);
+    state->other_version = other_running_version;
+
     /* Someone is using the config page on the other computer. If we left config mode now, that
        would switch the active output. */
     if (state->config_mode_active && other_config_seconds)
