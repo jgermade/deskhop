@@ -370,6 +370,26 @@ try {
   await click(3, 'to', 'capture');
   await sleep(10500);
   ck(!(await banner()) && await ev(`__cap`) === 0, 'y a los 10 s se cancela solo');
+  /* monitor de teclas */
+  await ev(`el('monitorStart').click()`);
+  await sleep(20);
+  ck(await ev(`__cap`) === 2, 'el monitor lo pide al DeskHop');
+  ck(!(await banner()), 'el monitor no saca el banner de deteccion');
+  await press(0, 0, 100);
+  await ev(`__sentOut(0, 0, 0x35)`);
+  await ev(`window.dispatchEvent(new KeyboardEvent('keydown', {code: 'Backquote', key: 'º'}))`);
+  await press(0, 0);
+  await ev(`__sentOut(0, 0)`);
+  await sleep(20);
+  const log = await ev(`el('monitorLog').textContent`);
+  console.log(log.split('\n').map(l => '    ' + l).join('\n'));
+  ck(/keyboard  .*\(0x64\)/.test(log) && /sent    .*\(0x35\)/.test(log) && /browser keydown code=Backquote key="º"/.test(log),
+     'el monitor muestra lo que entra, lo que sale y lo que llega');
+  ck(/keyboard  nothing/.test(log) && /sent    nothing/.test(log), 'y cuando se suelta');
+  ck(await ev(`remaps.length`) === 4, 'el monitor no toca los remapeos');
+  await ev(`el('monitorStart').click()`);
+  await sleep(20);
+  ck(await ev(`__cap`) === 0 && /--- stopped/.test(await ev(`el('monitorLog').textContent`)), 'parar el monitor');
   console.log('   ', await names());
   ck(await names() ===
          'Left Ctrl + C => Left Cmd/Win + C @3 | Back button => Left Cmd/Win + F13 @2 | Left Ctrl + Left click => Right click @3 | Caps Lock => nada @1',

@@ -27,6 +27,7 @@ typedef struct {
 
     input_state_t seen;      // Last state, to know if there is something new to capture
     volatile bool capturing; // The config page is waiting for a combination
+    volatile bool monitoring; // The config page shows what goes in and out, see protocol.h
     bool captured;           // ... and there is something held already
     volatile uint32_t capture_start;
 } remap_state_t;
@@ -71,4 +72,5 @@ void send_mouse_to_host(device_t *, const mouse_report_t *);
 bool remap_capturing(device_t *);
 void remap_release(device_t *);
 void remap_start_capture(device_t *, bool);
+void remap_start_monitor(device_t *, bool);
 void remap_task(device_t *);

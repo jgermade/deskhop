@@ -46,6 +46,7 @@ enum packet_type_e {
     PROFILE_MSG          = 33, // Use that layout profile. The config page gets it back, and a bitmask of all
     UPDATE_MSG           = 34, // Firmware from the config page, see below
     UPDATE_DATA_MSG      = 35, // The next 8 bytes of it
+    MONITOR_MSG          = 36, // What was sent to our computer, while the config page watches the keys
 };
 
 typedef enum {
@@ -71,6 +72,10 @@ typedef enum {
  *
  *  CAPTURE:   data[0] = 1 to start, 0 to stop. The answers have an input_state_t each time
  *             something is pressed or released, until there is nothing left held.
+ *             data[0] = 2 watches instead: nothing is kept from the computer and it doesn't end
+ *             when everything is released. Each change is a CAPTURE answer with what is held,
+ *             then a MONITOR one with what our computer got. Both time out like a capture, the
+ *             page asks again to keep going.
  *==============================================================================*/
 
 #define BLOCK_LAYOUT       0

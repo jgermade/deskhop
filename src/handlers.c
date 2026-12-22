@@ -448,7 +448,10 @@ void handle_capture_msg(uart_packet_t *packet, device_t *state) {
     if (!is_config_open(state))
         return;
 
-    remap_start_capture(state, packet->data[0]);
+    if (packet->data[0] == 2)
+        remap_start_monitor(state, true);
+    else
+        remap_start_capture(state, packet->data[0] == 1);
     reset_config_timer(state);
 }
 

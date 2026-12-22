@@ -195,6 +195,7 @@
     }
   };
   window.__press = (m, b, ...k) => emit(30, [m, b, ...k, ...Array(6 - k.length).fill(0)]);
+  window.__sentOut = (m, b, ...k) => emit(36, [m, b, ...k, ...Array(6 - k.length).fill(0)]);
   Object.defineProperty(navigator, 'hid', {
     value: {
       requestDevice: async o => (window.__filters = o.filters, window.__none ? [] : [dev]),

@@ -32,12 +32,44 @@ bool remap_capturing(device_t *state) {
     return state->remap.capturing;
 }
 
+/* Starting one stops the other, and stopping either stops both */
 void remap_start_capture(device_t *state, bool enable) {
     state->remap.capturing     = false;
+    state->remap.monitoring    = false;
     state->remap.capture_start = time_us_32();
     state->remap.captured      = false;
     __dmb();
     state->remap.capturing = enable;
+}
+
+/* Asking again just keeps it going, without sending what is held once more */
+void remap_start_monitor(device_t *state, bool enable) {
+    state->remap.capturing     = false;
+    state->remap.capture_start = time_us_32();
+    __dmb();
+    state->remap.monitoring = enable;
+}
+
+static bool remap_monitoring(device_t *state) {
+    if (state->remap.monitoring && time_us_32() - state->remap.capture_start > CAPTURE_TIMEOUT_US)
+        state->remap.monitoring = false;
+
+    return state->remap.monitoring;
+}
+
+/* Both sides of a change: what is held, then what our computer got */
+static void monitor(device_t *state, const input_state_t *in, const input_state_t *out) {
+    uart_packet_t packet = {.type = CAPTURE_MSG};
+
+    if (memcmp(in, &state->remap.seen, sizeof(*in)) == 0)
+        return;
+
+    memcpy(packet.data, in, sizeof(*in));
+    queue_cfg_packet(&packet, state);
+
+    packet.type = MONITOR_MSG;
+    memcpy(packet.data, out, sizeof(*out));
+    queue_cfg_packet(&packet, state);
 }
 
 static void capture(device_t *state, const input_state_t *in) {
@@ -141,6 +173,9 @@ static input_state_t get_output(device_t *state) {
         memset(&out, 0, sizeof(out));
     } else if (state->keymap_active)
         keymap_apply(&state->keymap, &state->remap.engine, 1 << BOARD_ROLE, &in, &out);
+
+    if (remap_monitoring(state))
+        monitor(state, &in, &out);
 
     state->remap.seen = in;
     return out;

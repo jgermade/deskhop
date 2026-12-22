@@ -59,6 +59,7 @@ bool     remap_capturing(device_t *);
 void     remap_task(device_t *);
 void     remap_release(device_t *);
 void     remap_start_capture(device_t *, bool);
+void     remap_start_monitor(device_t *, bool);
 void     send_keyboard_to_host(device_t *, const hid_keyboard_report_t *);
 void     send_mouse_to_host(device_t *, const mouse_report_t *);
 

@@ -339,6 +339,29 @@ int main(void) {
     kd(a);
     ku(a);
     ck("b -", "la captura caduca");
+    remap_start_monitor(&S, 1);
+    kd(a);
+    ku(a);
+    ck("cfg(00,0,04,00) cfg(00,0,05,00) b cfg(00,0,00,00) cfg(00,0,00,00) -",
+       "monitor: lo que entra, lo que sale, y llega al Mac");
+    now_us += 6000000;
+    remap_start_monitor(&S, 1);
+    now_us += 6000000;
+    ms(0);
+    ms(0);
+    kd(a);
+    ku(a);
+    ck("M0 M0 cfg(00,0,04,00) cfg(00,0,05,00) b cfg(00,0,00,00) cfg(00,0,00,00) -",
+       "monitor: pedirlo otra vez lo alarga, y el raton solo no cuenta");
+    remap_start_capture(&S, 0);
+    kd(a);
+    ku(a);
+    ck("b -", "parar la captura para el monitor");
+    remap_start_monitor(&S, 1);
+    now_us += 10000001;
+    kd(a);
+    ku(a);
+    ck("b -", "el monitor caduca");
     S.config_mode_active = 0;
     S.keymap_active = 0;
     kd(a);

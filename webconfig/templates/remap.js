@@ -3,7 +3,7 @@
  *  Has to match src/include/keymap.h
  * ==========================================================================*/
 const KEYMAP = { magic: 0x50414D4B, header: 8, rule: 12, maxRules: 20, maxKeys: 3 };
-const captureMsg = 30, CAPTURE_MS = 10000;
+const captureMsg = 30, monitorMsg = 36, CAPTURE_MS = 10000, MONITOR_MS = 60000, MONITOR_RENEW_MS = 5000;
 
 const MODIFIERS = ['Left Ctrl', 'Left Shift', 'Left Alt/Option', 'Left Cmd/Win', 'Right Ctrl', 'Right Shift', 'Right Alt/Option', 'Right Cmd/Win'];
 const BUTTONS = ['Left click', 'Right click', 'Middle click', 'Back button', 'Forward button', 'Button 6', 'Button 7', 'Button 8'];
@@ -26,6 +26,8 @@ const KEY_NAMES = {}, KEY_CODES = {};
   code(45, ['Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', '', 'Semicolon', 'Quote', 'Backquote', 'Comma', 'Period', 'Slash']);
   code(100, ['IntlBackslash']);
 }
+/* The monitor shows the HID names, what they type depends on the computer */
+const HID_NAMES = { ...KEY_NAMES };
 navigator.keyboard?.getLayoutMap?.().then(map => {
   for (const key in KEY_CODES) if (map.has(KEY_CODES[key])) KEY_NAMES[key] = map.get(KEY_CODES[key]).toUpperCase();
   renderRemaps();
@@ -86,6 +88,7 @@ async function startCapture(remap, side) {
   if (!device || !device.opened) return showStatus('remapStatus', 'Connect to the device first.', true);
 
   stopCapture();
+  stopMonitor();
   const end = Date.now() + CAPTURE_MS;
   const tick = () => {
     const left = Math.ceil((end - Date.now()) / 1000);
@@ -109,7 +112,9 @@ function stopCapture() {
 
 /* Returns true if the report was about a capture */
 function handleCaptureReport(data) {
+  if (data[2] === monitorMsg) return monitorReport('sent', data), true;
   if (data[2] !== captureMsg) return false;
+  if (monitor) return monitorReport('keyboard', data), true;
   if (!capture) return true;
 
   const [mods, buttons, ...rest] = data.slice(3, 11), keys = rest.filter(k => k > 3), { seen, remap, side } = capture;
@@ -127,6 +132,92 @@ function handleCaptureReport(data) {
   if (tooMany) showStatus('remapStatus', `Up to ${KEYMAP.maxKeys} keys, besides Ctrl, Shift, Alt, Cmd and mouse buttons.`, true);
   return true;
 }
+
+/* --------------------------------------------------------------- Monitor */
+
+/* Each change on the keyboard comes twice from the device: what is held, then what it sent to this
+   computer. The browser adds what the operating system made of it, which is where a computer that
+   thinks it has a different kind of keyboard (ANSI, ISO) swaps keys. */
+let monitor = null; /* {end, timer, renew} */
+const monitorLines = [];
+
+const hex = k => `0x${k.toString(16).padStart(2, '0')}`;
+
+function stateName(data) {
+  const [mods, buttons, ...rest] = data.slice(3, 11), keys = rest.filter(k => k > 3);
+  const names = [
+    ...MODIFIERS.filter((_, i) => mods >> i & 1),
+    ...keys.map(k => `${HID_NAMES[k] || 'Key'} (${hex(k)})`),
+    ...BUTTONS.filter((_, i) => buttons >> i & 1),
+  ];
+  return names.join(' + ') || 'nothing';
+}
+
+function monitorLine(text) {
+  const time = new Date().toISOString().slice(11, 23);
+  monitorLines.push(`${time}  ${text}`);
+  if (monitorLines.length > 500) monitorLines.shift();
+  const log = el('monitorLog');
+  log.textContent = monitorLines.join('\n');
+  log.scrollTop = log.scrollHeight;
+}
+
+function monitorReport(what, data) {
+  if (!monitor) return;
+  monitorLine(what === 'keyboard' ? `keyboard  ${stateName(data)}` : `  sent    ${stateName(data)}`);
+}
+
+function monitorKey(event) {
+  if (!monitor || event.repeat) return;
+  const mods = [['ctrlKey', 'Ctrl'], ['shiftKey', 'Shift'], ['altKey', 'Alt/Option'], ['metaKey', 'Cmd/Win']]
+    .filter(([p]) => event[p]).map(([, n]) => n).join('+');
+  monitorLine(`  browser ${event.type.padEnd(7)} code=${event.code} key=${JSON.stringify(event.key)}${mods ? ` with ${mods}` : ''}`);
+}
+
+function renderMonitor() {
+  const left = monitor ? Math.max(0, Math.ceil((monitor.end - Date.now()) / 1000)) : 0;
+  el('monitorStart').textContent = monitor ? 'Stop' : 'Start watching';
+  el('monitorStatus').textContent = monitor ? `Press some keys… ${left} s` : '';
+}
+
+async function startMonitor() {
+  if (!device || !device.opened) return showStatus('remapStatus', 'Connect to the device first.', true);
+
+  stopCapture();
+  stopMonitor();
+  monitor = {
+    end: Date.now() + MONITOR_MS,
+    timer: setInterval(() => (Date.now() >= monitor.end ? stopMonitor() : renderMonitor()), 500),
+    renew: setInterval(() => sendReport(captureMsg, [2]), MONITOR_RENEW_MS), /* It times out like a capture */
+  };
+  monitorLine(`--- watching, ${navigator.userAgent}`);
+  renderMonitor();
+  await sendReport(captureMsg, [2]);
+}
+
+function stopMonitor() {
+  if (!monitor) return;
+  clearInterval(monitor.timer);
+  clearInterval(monitor.renew);
+  monitor = null;
+  monitorLine('--- stopped');
+  sendReport(captureMsg, [0]);
+  renderMonitor();
+}
+
+el('monitorStart').addEventListener('click', () => (monitor ? stopMonitor() : startMonitor()));
+el('monitorClear').addEventListener('click', () => { monitorLines.length = 0; el('monitorLog').textContent = ''; });
+el('monitorCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(monitorLines.join('\n'));
+    el('monitorStatus').textContent = 'Copied.';
+  } catch {
+    el('monitorStatus').textContent = 'Select the text and copy it.';
+  }
+});
+window.addEventListener('keydown', monitorKey, true);
+window.addEventListener('keyup', monitorKey, true);
+document.addEventListener('visibilitychange', () => document.hidden && stopMonitor());
 
 /* -------------------------------------------------------------- Rendering */
 
