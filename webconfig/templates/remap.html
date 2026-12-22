@@ -19,14 +19,11 @@
 
 <section class="card online" id="keyMonitor">
   <h3>Key monitor</h3>
-  <p class="hint">Shows what each key sends, step by step: what the keyboard sends to DeskHopper, what DeskHopper sends to this computer
-    after the remaps, and what the browser gets from the operating system. Everything keeps working while it watches.
-    It stops on its own after a minute.</p>
+  <p class="hint">What the keyboard sends, what DeskHopper sends to this computer and what the browser gets. Keys still work. Stops after a minute.</p>
 
   <div class="toolbar">
     <button type="button" class="button" id="monitorStart">Start watching</button>
     <button type="button" class="button" id="monitorCopy">Copy</button>
-    <button type="button" class="button button-clear" id="monitorClear">Clear</button>
     <span id="monitorStatus" role="status"></span>
   </div>
   <pre id="monitorLog" tabindex="0" aria-label="Keys seen"></pre>

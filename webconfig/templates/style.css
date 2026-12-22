@@ -189,6 +189,4 @@ body:not(.is-updating) #updateProgress { visibility: hidden; }
 #updateProgress { display: block; width: 100%; accent-color: var(--orange); }
 .is-updating .online button, .is-updating #exitButton { pointer-events: none; opacity: .5; }
 
-#monitorLog { min-height: 6rem; max-height: 22rem; margin: .8rem 0 0; padding: .6rem .8rem; overflow: auto; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font: 12.5px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-#keyMonitor { margin-top: 1.2rem; }
-#monitorStatus { color: var(--muted); }
+#monitorLog { min-height: 6rem; max-height: 22rem; overflow: auto; padding: .6rem; background: var(--bg); font: 12px monospace; white-space: pre-wrap; }

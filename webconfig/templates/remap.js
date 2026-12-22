@@ -206,14 +206,8 @@ function stopMonitor() {
 }
 
 el('monitorStart').addEventListener('click', () => (monitor ? stopMonitor() : startMonitor()));
-el('monitorClear').addEventListener('click', () => { monitorLines.length = 0; el('monitorLog').textContent = ''; });
 el('monitorCopy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(monitorLines.join('\n'));
-    el('monitorStatus').textContent = 'Copied.';
-  } catch {
-    el('monitorStatus').textContent = 'Select the text and copy it.';
-  }
+  await navigator.clipboard.writeText(monitorLines.join('\n')).catch(() => {});
 });
 window.addEventListener('keydown', monitorKey, true);
 window.addEventListener('keyup', monitorKey, true);
