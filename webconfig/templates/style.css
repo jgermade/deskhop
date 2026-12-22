@@ -132,6 +132,10 @@ h4.wide { margin-top: .3rem; padding-top: 1.1rem; border-top: 1px solid var(--li
 #warning { margin: 1.2rem 0 .5rem; padding: 1rem 1.3rem; border: 1px solid var(--error); border-radius: 10px; }
 dialog { max-width: 34rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgba(32, 38, 46, .55); }
+#importDialog { width: min(34rem, calc(100vw - 2rem)); }
+#importText { box-sizing: border-box; width: 100%; font: .8rem/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+#importError:empty { display: none; }
+#toast { z-index: 7; }
 dialog ul { margin: .8rem 0 1.3rem; padding-left: 1.2rem; }
 dialog li { margin-top: .4rem; }
 dialog p { margin-top: .8rem; }

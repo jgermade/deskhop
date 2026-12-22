@@ -255,6 +255,14 @@ addEventListener('pagehide', () => { if (!inConfigMode()) sendReport(packetType.
 
 let closedNotice;
 
+function showToast(text) {
+  const toast = el('toast');
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { toast.hidden = true; }, 5000);
+}
+
 function showNotice(text) {
   el('noticeText').textContent = text;
   el('notice').hidden = !text || text === closedNotice;

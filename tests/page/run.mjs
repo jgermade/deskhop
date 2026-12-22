@@ -448,6 +448,30 @@ try {
       await ev(`addImported(${JSON.stringify(bad)})`);
       ck(await ev(`remaps.length`) === 6 && /Could not import/.test(await ev(`el('remapStatus').textContent`)), 'rechaza ' + bad);
     }
+    const paste = (t, on = 'document.body') =>
+        ev(`(()=>{const d=new DataTransfer();d.setData('text/plain',${JSON.stringify(t)});${on}.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))})()`);
+    await ev(`remaps=__r.slice();renderRemaps();el('tabLayouts').click()`);
+    await paste('hola');
+    ck(await ev(`!el('toast').hidden&&!el('importDialog').open&&/not a list of remaps/.test(el('toast').textContent)`), 'pegar otra cosa saca un toast');
+    await paste(swap);
+    ck(await ev(`el('importDialog').open&&!el('panelRemaps').hidden&&el('importText').value===${JSON.stringify(swap)}&&!el('importAdd').disabled`),
+       'pegar remapeos abre la modal en Remaps');
+    {
+      const y = await ev(`Math.round(scrollY)`);
+      png('4b-importar', await cmd('Page.captureScreenshot', {format: 'png', clip: {x: 0, y, width: 1300, height: 900, scale: .8}}));
+    }
+    await ev(`el('importText').value='{"remaps":[{"from":{"keys":[999]}}]}';el('importText').dispatchEvent(new Event('input'))`);
+    ck(await ev(`el('importAdd').disabled&&/not valid/.test(el('importError').textContent)`), 'la modal avisa si no vale');
+    await ev(`el('importText').value=${JSON.stringify(swap)};el('importText').dispatchEvent(new Event('input'));el('importAdd').click()`);
+    await sleep(50);
+    ck(await ev(`!el('importDialog').open&&remaps.length===6`), 'Add them los anade');
+    await ev(`el('remapImport').click()`);
+    ck(await ev(`el('importDialog').open&&el('importText').value===''&&el('importAdd').disabled`), 'Import abre la modal vacia');
+    await paste('hola', `el('importText')`);
+    ck(await ev(`el('importDialog').open&&el('toast').textContent!==''`), 'pegar en la modal no la toca');
+    await ev(`el('importDialog').close()`);
+    await sleep(20);
+    ck(await ev(`remaps.length`) === 6, 'cancelar no anade nada');
     await ev(`remaps=__r;renderRemaps()`);
   }
   await cmd('Emulation.setDeviceMetricsOverride', {width: 1700, height: 900, deviceScaleFactor: 1, mobile: false});

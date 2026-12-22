@@ -166,6 +166,23 @@
     </form>
   </dialog>
 
+  <dialog id="importDialog">
+    <form method="dialog">
+      <h4>Import remaps</h4>
+      <p class="hint">Paste the JSON from Export, or choose the file. They are added to the ones you have.</p>
+      <textarea id="importText" rows="10" spellcheck="false" aria-label="Remaps JSON"></textarea>
+      <p id="importError" class="error" role="alert"></p>
+      <div class="toolbar">
+        <button type="button" class="button" id="importChoose">Choose a file</button>
+        <input type="file" id="remapFile" accept=".json,application/json" hidden>
+        <button class="button" value="cancel">Cancel</button>
+        <button class="button button-primary" id="importAdd" value="add">Add them</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="message" role="status" hidden></div>
+
   <dialog id="confirmDialog">
     <form method="dialog">
       <h4 id="confirmTitle"></h4>

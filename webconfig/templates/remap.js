@@ -338,11 +338,48 @@ el('remapExport').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
 
-el('remapImport').addEventListener('click', () => el('remapFile').click());
+/* The JSON is pasted, or read from a file, into a dialog that checks it before adding it */
+function importError(text) {
+  try { importRemaps(text); return ''; } catch (error) {
+    return error instanceof SyntaxError ? 'It is not JSON.' : error.message;
+  }
+}
+
+function openImport(text = '') {
+  el('tabRemaps').click();
+  el('importText').value = text;
+  checkImport();
+  el('importDialog').showModal();
+  el('importText').focus();
+}
+
+function checkImport() {
+  const text = el('importText').value.trim();
+  el('importError').textContent = text && importError(text);
+  el('importAdd').disabled = !text || !!el('importError').textContent;
+}
+
+el('remapImport').addEventListener('click', () => openImport());
+el('importText').addEventListener('input', checkImport);
+el('importChoose').addEventListener('click', () => el('remapFile').click());
 el('remapFile').addEventListener('change', async event => {
   const file = event.target.files[0];
   event.target.value = '';
-  if (file) addImported(await file.text());
+  if (file) el('importText').value = await file.text(), checkImport();
+});
+el('importDialog').addEventListener('close', () => {
+  if (el('importDialog').returnValue === 'add') addImported(el('importText').value);
+  el('importDialog').returnValue = '';
+});
+
+/* Pasting remaps anywhere on the page, but not in a field, opens the dialog with them */
+document.addEventListener('paste', event => {
+  if (event.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+  const text = event.clipboardData?.getData('text/plain').trim();
+  if (!text) return;
+  event.preventDefault();
+  if (importError(text)) showToast('That is not a list of remaps. Use the JSON from Export.');
+  else openImport(text);
 });
 
 /* Adds them after the ones there are, the same one twice is skipped. Nothing is saved until Save. */
