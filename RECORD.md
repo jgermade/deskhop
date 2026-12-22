@@ -389,8 +389,9 @@ Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro d
 - La versión solo la sube `release.yml`: no hay que cambiarla en las ramas.
 - Instalada en la placa del teclado a las 17:20; falta confirmar la del ratón y probar los perfiles con el switch.
 
-### Sin publicar
+### 0.85.0 (21-12-2026)
 
+- Publicada con `release.yml` a la primera, tras ensayarla en una copia. Es la primera que se puede instalar con el botón de la página.
 - Los perfiles pasan a ser pestañas en la barra fija de Layouts (pedido por el usuario).
 - **Salto al entrar en un monitor del otro ordenador** (visto por el usuario en el perfil 2, al subir del Arzopa al DELL): en cada entrada se llevaba el cursor al borde de al lado y se empujaba, por si un trackpad lo había movido. Ahora solo se hace si la posición es una suposición: al arrancar y al cambiar de perfil (`monitor_known`). A cambio, si alguien usó el trackpad para llevarlo a otro monitor, el cursor entra por ese monitor y se corrige empujando hacia un borde exterior.
 - **Actualizar desde la página** (`src/update.c`, `webconfig/templates/update.js`): botón *Check for updates* en Device. Solo entonces la página lee `firmware/latest.json`; descarga el `.uf2`, comprueba el SHA-256 y lo envía en mensajes de 8 bytes (las páginas en blanco, con uno solo: unos 16.600 mensajes).
@@ -402,11 +403,7 @@ Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro d
 - **Nada desplaza a nada** (pedido por el usuario): los perfiles llevan un piloto de ancho fijo y su atajo al lado con `<kbd>`; los mensajes y avisos flotan abajo; los avisos de la disposición van sobre el dibujo; las opciones del salvapantallas se apagan en vez de ocultarse; un solo botón comprueba e instala. `tests/page/run.mjs` mide las posiciones antes y después.
 - La cabecera muestra un icono de teclado o de ratón en vez de la palabra.
 
-### 0.85.0 (21-12-2026)
-
-- Publicada con `release.yml` a la primera, tras ensayarla en una copia. Es la primera que se puede instalar con el botón de la página.
-
-### Sin publicar
+### 0.86.0 (22-12-2026)
 
 - El diálogo del permiso dibuja un teclado con los dos Shift hundiéndose para invitar a pulsarlos. Al pulsarlos de verdad se ponen en verde, y una barra se llena durante el segundo que hay que mantenerlos (pedido por el usuario). También sale al instalar una versión.
 - Inercia en el scroll: `src/inertia.c`, ajustes 89 a 92, guardados detrás de la suma de comprobación: ahí las demás versiones escriben ceros, que valen por los de serie, y no se pierde nada al subir ni al bajar de versión. Funciona en la placa del ordenador activo, sobre lo que de verdad le llega como rueda, y no en modo juego. Prueba nueva `inertia`. La 0.85.1 de prueba tenía solo la duración; tras probarla, el usuario pidió detección, velocidad y pararla con un clic.
@@ -417,3 +414,7 @@ Estilo claro a partir de la segunda propuesta del usuario, en lugar del oscuro d
 - El cursor se quita una sola vez a un ordenador apagado, y nunca en los primeros 5 s tras arrancar: si el usuario vuelve con el atajo, se respeta.
 - `tud_mounted()` tampoco bastaba: con el cable del ordenador fuera y la placa alimentada por otro lado, seguía diciendo que sí (TinyUSB fuerza la detección de VBUS en el RP2040). Ahora se mira si avanza el número de trama del USB, que un ordenador encendido manda cada milisegundo. Dormido y desconectado se ven igual, así que si se usa el ratón o el teclado y no despierta en 5 s, cuenta como apagado.
 - El cruce lo decide la placa del ratón, y preguntaba siempre por el ordenador de la otra placa: con el suyo desconectado, dejaba cruzar a él. Ahora pregunta por el de destino (`can_cross_to`). La prueba tenía el mismo error.
+
+### Sin publicar
+
+- Logo con los colores de las dos salidas: el conejo naranja y «Hopper» verde azulado, en la página y en la landing (pedido por el usuario).
