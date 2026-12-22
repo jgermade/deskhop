@@ -197,6 +197,10 @@ typedef struct {
     remap_state_t remap;
     access_state_t access;
 
+    bool cursor_watched;         // The config page shows where the cursor is, see cursor_task
+    uint32_t cursor_watched_at;  // ... it asked this long ago
+    uint8_t cursor_sent[6];      // ... and this is what we told it last time
+
     queue_t hid_queue_out; // Queue that stores outgoing hid messages
     queue_t kbd_queue;     // Queue that stores keyboard reports
     queue_t mouse_queue;   // Queue that stores mouse reports

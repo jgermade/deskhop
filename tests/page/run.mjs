@@ -168,6 +168,24 @@ try {
   const before = await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`);
   await ev(`displays=[];deviceValues[88]=1;readLayout()`);
   ck(await ev(`JSON.stringify(displays.map(d=>Object.entries(d).sort()))`) === before, 'leer devuelve lo guardado');
+  /* el cursor en tiempo real */
+  await sleep(50);
+  ck(await ev(`(__cursor||[0,0]).every(n=>n>0)`), 'pide el cursor a las dos placas');
+  await ev(`__cursorAt(displays[1].out, 1, 16384, 8192)`);
+  await sleep(20);
+  ck(await ev(`(()=>{const c=el('deskCursor'),d=displays[1];if(!c)return false;const b=c.getBBox();return Math.abs(b.x-(d.x+d.w/2))<1&&Math.abs(b.y-(d.y+d.h/4))<1&&document.querySelector('#desk g[data-i="1"]').classList.contains('has-cursor')})()`),
+     'dibuja el cursor en su monitor');
+  {
+    const r = await cmd('Page.captureScreenshot', {format: 'png'});
+    png('7d-cursor', r);
+  }
+  await ev(`__cursorAt(1 - displays[1].out, 1, 0, 0)`);
+  await sleep(20);
+  ck(await ev(`!el('deskCursor')`), 'sin cursor si la salida no coincide');
+  await ev(`__cursorAt(displays[0].out, 0, 100, 100)`);
+  await sleep(20);
+  await ev(`renderDesk()`);
+  ck(await ev(`!!el('deskCursor')`), 'redibujar la mesa mantiene el cursor');
   // arrastrar con el raton de verdad
   const at = async n =>
       JSON.parse(await ev(`(()=>{const g=[...document.querySelectorAll('#desk g')][displays.findIndex(d=>d.name==='${
@@ -314,13 +332,15 @@ try {
   ck(await ev(`el('panelOutputs').offsetHeight===0&&el('panelRemaps').offsetHeight>0`), 'pestana Remaps');
   // remapeos
   await sleep(200);
+  /* Only one remap shows its controls, open it first */
+  const edit = i => `document.querySelector('.remap[data-i="${i}"] [data-do=edit]')?.click();`;
   const click = async (i, side, what) =>
-            ev(`document.querySelector('.remap[data-i="${i}"] ${side ? `[data-side=${side}] ` : ''}[data-do=${what}]').click()`),
+            ev(`${edit(i)}document.querySelector('.remap[data-i="${i}"] ${side ? `[data-side=${side}] ` : ''}[data-do=${what}]').click()`),
         press = async (...a) => {
           await ev(`__press(${a.join()})`);
           await sleep(15);
         };
-  const pick = (i, side, v) => ev(`(()=>{const s=document.querySelector('.remap[data-i="${i}"] ${
+  const pick = (i, side, v) => ev(`(()=>{${edit(i)}const s=document.querySelector('.remap[data-i="${i}"] ${
       side ? `[data-side=${side}] [data-do=add]` :
              '[data-do=outputs]'}');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   const names = () => ev(`remaps.map(r=>comboName(r.from)+' => '+(comboName(r.to)||'nada')+' @'+r.outputs).join(' | ')`);

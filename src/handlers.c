@@ -455,6 +455,22 @@ void handle_capture_msg(uart_packet_t *packet, device_t *state) {
     reset_config_timer(state);
 }
 
+/* The config page wants to see the cursor move. It asks both of us, only the board with the mouse
+   knows where it is. */
+void handle_cursor_msg(uart_packet_t *packet, device_t *state) {
+    state->cursor_watched_at = time_us_32();
+    state->cursor_watched    = packet->data[0];
+
+    /* Send it again, even if it hasn't moved */
+    memset(state->cursor_sent, 0xFF, sizeof(state->cursor_sent));
+}
+
+/* The other board has the mouse, pass it on to our config page */
+void handle_cursor_pos_msg(uart_packet_t *packet, device_t *state) {
+    if (state->cursor_watched)
+        queue_cfg_packet(packet, state);
+}
+
 /* The hotkey was pressed on the other board, follow it */
 void handle_config_mode_msg(uart_packet_t *packet, device_t *state) {
     if (packet->data[0] != state->config_mode_active)

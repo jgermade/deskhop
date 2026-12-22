@@ -68,6 +68,8 @@ void handle_get_block_msg(uart_packet_t *, device_t *);
 void handle_save_block_msg(uart_packet_t *, device_t *);
 void handle_block_status_msg(uart_packet_t *, device_t *);
 void handle_capture_msg(uart_packet_t *, device_t *);
+void handle_cursor_msg(uart_packet_t *, device_t *);
+void handle_cursor_pos_msg(uart_packet_t *, device_t *);
 void handle_config_mode_msg(uart_packet_t *, device_t *);
 
 /*==============================================================================

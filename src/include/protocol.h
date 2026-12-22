@@ -47,6 +47,8 @@ enum packet_type_e {
     UPDATE_MSG           = 34, // Firmware from the config page, see below
     UPDATE_DATA_MSG      = 35, // The next 8 bytes of it
     MONITOR_MSG          = 36, // What was sent to our computer, while the config page watches the keys
+    CURSOR_MSG           = 37, // Config page: data[0] = 1 to watch the cursor, 0 to stop. Times out like a capture
+    CURSOR_POS_MSG       = 38, // Where it is: [0] output, [1] monitor (0xFF without a layout), [2..5] x, y
 };
 
 typedef enum {

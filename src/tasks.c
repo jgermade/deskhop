@@ -290,3 +290,27 @@ void packet_receiver_task(device_t *state) {
         delta--;
     }
 }
+
+/* Where the cursor is, for the config page, see handle_cursor_msg */
+void cursor_task(device_t *state) {
+    if (!state->cursor_watched || !state->mouse_connected)
+        return;
+
+    if (time_us_32() - state->cursor_watched_at > CAPTURE_TIMEOUT_US) {
+        state->cursor_watched = false;
+        return;
+    }
+
+    const uint8_t output = state->active_output;
+    uart_packet_t packet = {.type = CURSOR_POS_MSG,
+                            .data = {output, state->layout_active ? state->current_monitor[output] : 0xFF,
+                                     state->pointer_x & 0xFF, state->pointer_x >> 8,
+                                     state->pointer_y & 0xFF, state->pointer_y >> 8}};
+
+    if (memcmp(packet.data, state->cursor_sent, sizeof(state->cursor_sent)) == 0)
+        return;
+
+    memcpy(state->cursor_sent, packet.data, sizeof(state->cursor_sent));
+    queue_cfg_packet(&packet, state);
+    queue_packet(packet.data, CURSOR_POS_MSG, sizeof(state->cursor_sent));
+}

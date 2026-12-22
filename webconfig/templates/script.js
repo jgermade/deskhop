@@ -359,7 +359,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data) || handleCursorReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);

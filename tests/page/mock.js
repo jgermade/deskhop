@@ -168,6 +168,7 @@
       stat(x, d[1], s);
     }
     if (type === 30) window.__cap = d[0];
+    if (type === 37) (window.__cursor ||= [0, 0])[n]++;
   }
   const dev = window.__dev = {
     opened: false,
@@ -195,6 +196,7 @@
     }
   };
   window.__press = (m, b, ...k) => emit(30, [m, b, ...k, ...Array(6 - k.length).fill(0)]);
+  window.__cursorAt = (o, m, x, y) => emit(38, [o, m, x & 255, x >> 8, y & 255, y >> 8, 0, 0]);
   window.__sentOut = (m, b, ...k) => emit(36, [m, b, ...k, ...Array(6 - k.length).fill(0)]);
   Object.defineProperty(navigator, 'hid', {
     value: {

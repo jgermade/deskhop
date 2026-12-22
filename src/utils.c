@@ -251,6 +251,7 @@ bool validate_packet(const uart_packet_t *packet) {
         GET_BLOCK_MSG,
         SAVE_BLOCK_MSG,
         CAPTURE_MSG,
+        CURSOR_MSG,
         PROFILE_MSG,
         UPDATE_MSG,
         UPDATE_DATA_MSG,

@@ -177,6 +177,8 @@ kbd { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line);
 .layout text:first-of-type { fill: var(--ink); font-weight: 600; }
 .layout line { stroke: var(--ink); stroke-width: 5; stroke-dasharray: 12 10; pointer-events: none; }
 .layout line.remote { stroke-width: 12; stroke-dasharray: none; }
+.layout .has-cursor rect { stroke-width: 9; }
+#deskCursor { fill: var(--ink); stroke: var(--surface); stroke-width: 3; pointer-events: none; }
 .pair { display: flex; align-items: center; gap: .5rem; }
 summary { width: fit-content; cursor: pointer; }
 details > * + * { margin-top: .8rem; }
@@ -189,6 +191,9 @@ details > * + * { margin-top: .8rem; }
 .remap select { width: auto; max-width: 8rem; }
 .remap select[data-do=outputs] { max-width: none; }
 .remap-arrow { font-size: 1.5rem; color: var(--muted); }
+.remap-line { padding: .5rem 0; }
+.remap-summary { flex: 1 1 19rem; }
+.remap-line .remap-arrow { font-size: 1rem; margin: 0 .3rem; }
 #captureBanner { position: fixed; inset: 0 0 auto; z-index: 10; padding: 1rem; background: #c14a24; color: #fff; text-align: center; }
 
 /* Nothing else should be sent during an update */
@@ -2022,7 +2027,7 @@ async function handleInputReport(event) {
   var data = new Uint8Array(event.data.buffer);
   var key = data[3];
 
-  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data))
+  if (handleAccessReport(data) || handleUpdateReport(data) || handleProfileReport(data) || handleBlockReport(data) || handleCaptureReport(data) || handleCursorReport(data))
     return;
 
   deviceValues[key] = event.data.getUint32(4, true);
@@ -2594,6 +2599,7 @@ async function readLayout() {
   for (const id of ['profiles', 'profileTip', 'profileUse', 'profilesHint']) el(id).hidden = isOld;
   profile = -1;
   openProfile(profileInUse);
+  watchCursor();
 }
 
 /* An empty one starts as a copy of the one on the desk: usually just one display changes */
@@ -2743,6 +2749,7 @@ function renderDesk() {
     svg += `<line class="${a.out === b.out ? 'local' : 'remote'}" x1="${line[0]}" y1="${line[1]}" x2="${line[2]}" y2="${line[3]}"/>`;
   }));
   desk.innerHTML = svg;
+  renderCursor();
 }
 
 function renderPanel() {
@@ -2907,6 +2914,44 @@ el('layoutReset').addEventListener('click', () => {
 
 /* Changing the operating system in Outputs affects what can be saved */
 for (const key of [16, 46]) document.querySelector(`[data-key="${key}"]`).addEventListener('change', renderChecks);
+
+/* ----------------------------------------------------------------- Cursor */
+
+/* The board with the mouse says where the cursor is, as long as we keep asking (see cursor_task).
+   Only on the profile in use: the monitors are numbered as they were saved. */
+const cursorMsg = 37, cursorPosMsg = 38;
+let cursorAt = null; /* {out, monitor, x, y}, x and y from 0 to 32767 */
+
+function cursorDisplay() {
+  if (!cursorAt || profile !== profileInUse) return null;
+  const d = cursorAt.monitor === 255 ? mainOf(cursorAt.out) : displays[cursorAt.monitor];
+  return d && d.out === cursorAt.out ? d : null;
+}
+
+function renderCursor() {
+  const desk = el('desk'), d = cursorDisplay();
+  desk.querySelector('#deskCursor')?.remove();
+  desk.querySelectorAll('.has-cursor').forEach(g => g.classList.remove('has-cursor'));
+  if (!d) return;
+
+  desk.querySelector(`g[data-i="${displays.indexOf(d)}"]`)?.classList.add('has-cursor');
+  const x = d.x + d.w * cursorAt.x / 32767, y = d.y + d.h * cursorAt.y / 32767;
+  desk.insertAdjacentHTML('beforeend', `<path id="deskCursor" d="M${x} ${y}v44l11-10 9 20 8-4-9-19h15z"/>`);
+}
+
+function handleCursorReport(data) {
+  if (data[2] !== cursorPosMsg) return false;
+  cursorAt = { out: data[3], monitor: data[4], x: data[5] | data[6] << 8, y: data[7] | data[8] << 8 };
+  renderCursor();
+  return true;
+}
+
+function watchCursor() {
+  if (device && device.opened && isAllowed && !el('panelLayouts').hidden && !document.hidden) sendReport(cursorMsg, [1], true);
+}
+setInterval(watchCursor, 5000);
+el('tabLayouts').addEventListener('click', watchCursor);
+document.addEventListener('visibilitychange', watchCursor);
   /* ============================================================================
  *  Key and mouse button remaps.
  *  Has to match src/include/keymap.h
@@ -2947,6 +2992,7 @@ const HOTKEYS = [[0x01, 57], [0x10, 14], [0x10, 15], [0x21, 10], [0x21, 22], [0x
 
 let remaps = [];    /* {from, to, outputs}, both are {mods, buttons, keys: []} */
 let capture = null; /* {remap, side, seen, timer} */
+let editing = null; /* The remap that shows its controls, the rest are just a line */
 
 const emptyCombo = () => ({ mods: 0, buttons: 0, keys: [] });
 const isEmpty = c => !c.mods && !c.buttons && !c.keys.length;
@@ -2985,6 +3031,7 @@ function decodeRemaps(bytes) {
 
 async function readRemaps() {
   remaps = decodeRemaps(await readBlock(BLOCK.keymap));
+  editing = null;
   showStatus('remapStatus', '');
   renderRemaps();
 }
@@ -3159,11 +3206,18 @@ function renderRemaps() {
       ${isEmpty(r[side]) ? '' : '<button type="button" class="button button-clear" data-do="clear">Clear</button>'}</div>`;
   };
 
-  el('remapList').innerHTML = remaps.map((r, i) => `<div class="remap" data-i="${i}">
+  const WHERE = [[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]];
+  const remove = i => `<button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button>`;
+  const line = (r, i) => `<div class="remap remap-line" data-i="${i}">
+    <div class="remap-summary"><strong>${escapeHtml(comboName(r.from)) || '—'}</strong> <span class="remap-arrow">→</span> <strong>${escapeHtml(comboName(r.to)) || 'Nothing'}</strong></div>
+    <div class="remap-where"><span class="hint">${WHERE.find(([v]) => v === r.outputs)?.[1] || ''}</span>
+    <button type="button" class="button" data-do="edit">Edit</button>${remove(i)}</div></div>`;
+
+  el('remapList').innerHTML = remaps.map((r, i) => r !== editing ? line(r, i) : `<div class="remap" data-i="${i}">
     ${combo(r, i, 'from')}<div class="remap-arrow">→</div>${combo(r, i, 'to')}
-    <div class="remap-where"><select data-do="outputs" aria-label="Where">${[[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]]
+    <div class="remap-where"><select data-do="outputs" aria-label="Where">${WHERE
       .map(([v, n]) => `<option value="${v}"${v === r.outputs ? ' selected' : ''}>${n}</option>`).join('')}</select>
-    <button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button></div></div>`).join('');
+    <button type="button" class="button" data-do="done">Done</button>${remove(i)}</div></div>`).join('');
 
   const { errors, warnings } = checkRemaps();
   el('remapWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="error">${escapeHtml(w)}</p>`).join('');
@@ -3181,7 +3235,8 @@ function remapAt(target) {
 el('remapList').addEventListener('click', event => {
   const [remap, side] = remapAt(event.target), action = event.target.closest('[data-do]')?.dataset.do;
   if (action === 'capture') return startCapture(remap, side);
-  if (action === 'clear') remap[side] = emptyCombo();
+  if (action === 'edit' || action === 'done') stopCapture(), editing = action === 'edit' ? remap : null;
+  else if (action === 'clear') remap[side] = emptyCombo();
   else if (action === 'remove') remaps = remaps.filter(r => r !== remap);
   else return;
   renderRemaps();
@@ -3197,7 +3252,8 @@ el('remapList').addEventListener('change', event => {
 });
 
 el('remapAdd').addEventListener('click', () => {
-  remaps.push({ from: emptyCombo(), to: emptyCombo(), outputs: 3 });
+  stopCapture();
+  remaps.push(editing = { from: emptyCombo(), to: emptyCombo(), outputs: 3 });
   renderRemaps();
 });
 

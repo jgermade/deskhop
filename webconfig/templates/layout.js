@@ -182,6 +182,7 @@ async function readLayout() {
   for (const id of ['profiles', 'profileTip', 'profileUse', 'profilesHint']) el(id).hidden = isOld;
   profile = -1;
   openProfile(profileInUse);
+  watchCursor();
 }
 
 /* An empty one starts as a copy of the one on the desk: usually just one display changes */
@@ -331,6 +332,7 @@ function renderDesk() {
     svg += `<line class="${a.out === b.out ? 'local' : 'remote'}" x1="${line[0]}" y1="${line[1]}" x2="${line[2]}" y2="${line[3]}"/>`;
   }));
   desk.innerHTML = svg;
+  renderCursor();
 }
 
 function renderPanel() {
@@ -495,3 +497,41 @@ el('layoutReset').addEventListener('click', () => {
 
 /* Changing the operating system in Outputs affects what can be saved */
 for (const key of [16, 46]) document.querySelector(`[data-key="${key}"]`).addEventListener('change', renderChecks);
+
+/* ----------------------------------------------------------------- Cursor */
+
+/* The board with the mouse says where the cursor is, as long as we keep asking (see cursor_task).
+   Only on the profile in use: the monitors are numbered as they were saved. */
+const cursorMsg = 37, cursorPosMsg = 38;
+let cursorAt = null; /* {out, monitor, x, y}, x and y from 0 to 32767 */
+
+function cursorDisplay() {
+  if (!cursorAt || profile !== profileInUse) return null;
+  const d = cursorAt.monitor === 255 ? mainOf(cursorAt.out) : displays[cursorAt.monitor];
+  return d && d.out === cursorAt.out ? d : null;
+}
+
+function renderCursor() {
+  const desk = el('desk'), d = cursorDisplay();
+  desk.querySelector('#deskCursor')?.remove();
+  desk.querySelectorAll('.has-cursor').forEach(g => g.classList.remove('has-cursor'));
+  if (!d) return;
+
+  desk.querySelector(`g[data-i="${displays.indexOf(d)}"]`)?.classList.add('has-cursor');
+  const x = d.x + d.w * cursorAt.x / 32767, y = d.y + d.h * cursorAt.y / 32767;
+  desk.insertAdjacentHTML('beforeend', `<path id="deskCursor" d="M${x} ${y}v44l11-10 9 20 8-4-9-19h15z"/>`);
+}
+
+function handleCursorReport(data) {
+  if (data[2] !== cursorPosMsg) return false;
+  cursorAt = { out: data[3], monitor: data[4], x: data[5] | data[6] << 8, y: data[7] | data[8] << 8 };
+  renderCursor();
+  return true;
+}
+
+function watchCursor() {
+  if (device && device.opened && isAllowed && !el('panelLayouts').hidden && !document.hidden) sendReport(cursorMsg, [1], true);
+}
+setInterval(watchCursor, 5000);
+el('tabLayouts').addEventListener('click', watchCursor);
+document.addEventListener('visibilitychange', watchCursor);

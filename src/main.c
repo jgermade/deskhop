@@ -33,6 +33,7 @@ int main(void) {
         [6] = {.exec = &access_task,              .frequency = _HZ(100)},    // | Let the config page in, or out if it's no longer used
         [7] = {.exec = &update_task,              .frequency = _HZ(100)},    // | Install the firmware sent by the config page
         [8] = {.exec = &wake_host_task,           .frequency = _HZ(20)},     // | The other board asks us to wake our computer up
+        [9] = {.exec = &cursor_task,              .frequency = _HZ(30)},     // | Tell the config page where the cursor is
     };                                                                       // `----- then go back and repeat forever
     const int NUM_TASKS = ARRAY_SIZE(tasks_core0);
 

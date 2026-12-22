@@ -38,6 +38,7 @@ const HOTKEYS = [[0x01, 57], [0x10, 14], [0x10, 15], [0x21, 10], [0x21, 22], [0x
 
 let remaps = [];    /* {from, to, outputs}, both are {mods, buttons, keys: []} */
 let capture = null; /* {remap, side, seen, timer} */
+let editing = null; /* The remap that shows its controls, the rest are just a line */
 
 const emptyCombo = () => ({ mods: 0, buttons: 0, keys: [] });
 const isEmpty = c => !c.mods && !c.buttons && !c.keys.length;
@@ -76,6 +77,7 @@ function decodeRemaps(bytes) {
 
 async function readRemaps() {
   remaps = decodeRemaps(await readBlock(BLOCK.keymap));
+  editing = null;
   showStatus('remapStatus', '');
   renderRemaps();
 }
@@ -250,11 +252,18 @@ function renderRemaps() {
       ${isEmpty(r[side]) ? '' : '<button type="button" class="button button-clear" data-do="clear">Clear</button>'}</div>`;
   };
 
-  el('remapList').innerHTML = remaps.map((r, i) => `<div class="remap" data-i="${i}">
+  const WHERE = [[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]];
+  const remove = i => `<button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button>`;
+  const line = (r, i) => `<div class="remap remap-line" data-i="${i}">
+    <div class="remap-summary"><strong>${escapeHtml(comboName(r.from)) || '—'}</strong> <span class="remap-arrow">→</span> <strong>${escapeHtml(comboName(r.to)) || 'Nothing'}</strong></div>
+    <div class="remap-where"><span class="hint">${WHERE.find(([v]) => v === r.outputs)?.[1] || ''}</span>
+    <button type="button" class="button" data-do="edit">Edit</button>${remove(i)}</div></div>`;
+
+  el('remapList').innerHTML = remaps.map((r, i) => r !== editing ? line(r, i) : `<div class="remap" data-i="${i}">
     ${combo(r, i, 'from')}<div class="remap-arrow">→</div>${combo(r, i, 'to')}
-    <div class="remap-where"><select data-do="outputs" aria-label="Where">${[[3, 'Both outputs'], [1, `Only ${outName(0)}`], [2, `Only ${outName(1)}`]]
+    <div class="remap-where"><select data-do="outputs" aria-label="Where">${WHERE
       .map(([v, n]) => `<option value="${v}"${v === r.outputs ? ' selected' : ''}>${n}</option>`).join('')}</select>
-    <button type="button" class="button button-clear button-icon" data-do="remove" aria-label="Remove remap ${i + 1}" title="Remove">${TRASH_ICON}</button></div></div>`).join('');
+    <button type="button" class="button" data-do="done">Done</button>${remove(i)}</div></div>`).join('');
 
   const { errors, warnings } = checkRemaps();
   el('remapWarnings').innerHTML = [...errors, ...warnings].map(w => `<p class="error">${escapeHtml(w)}</p>`).join('');
@@ -272,7 +281,8 @@ function remapAt(target) {
 el('remapList').addEventListener('click', event => {
   const [remap, side] = remapAt(event.target), action = event.target.closest('[data-do]')?.dataset.do;
   if (action === 'capture') return startCapture(remap, side);
-  if (action === 'clear') remap[side] = emptyCombo();
+  if (action === 'edit' || action === 'done') stopCapture(), editing = action === 'edit' ? remap : null;
+  else if (action === 'clear') remap[side] = emptyCombo();
   else if (action === 'remove') remaps = remaps.filter(r => r !== remap);
   else return;
   renderRemaps();
@@ -288,7 +298,8 @@ el('remapList').addEventListener('change', event => {
 });
 
 el('remapAdd').addEventListener('click', () => {
-  remaps.push({ from: emptyCombo(), to: emptyCombo(), outputs: 3 });
+  stopCapture();
+  remaps.push(editing = { from: emptyCombo(), to: emptyCombo(), outputs: 3 });
   renderRemaps();
 });
 
